@@ -32,7 +32,7 @@ Routes:
 - `/about`, `/solutions`, `/products`, `/technology`, `/research`, `/contact` — statically generated destination pages.
 - The JXIA mascot loads `web/public/models/jxia.glb` and falls back to a procedural ceramic character when the asset or WebGL is unavailable.
 
-Contact intake is intentionally not connected: the form is display-only and does not transmit or store anything. Use the direct email link shown on the Contact page.
+Contact intake does not run a server: the form composes a draft in your own email app via `mailto:`, and nothing is transmitted or stored by the site. A direct email link is also provided.
 
 ## JXIA asset pipeline
 

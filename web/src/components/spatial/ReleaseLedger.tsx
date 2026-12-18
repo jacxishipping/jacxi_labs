@@ -1,4 +1,5 @@
 import { ArrowUpRight, ExternalLink } from "lucide-react";
+import { CopyValue } from "@/components/CopyValue";
 import { releaseLedgerContent } from "@/components/spatial/release-ledger-content";
 import "./release-ledger.css";
 
@@ -20,7 +21,7 @@ export function ReleaseLedger() {
             <article className="jrl__record" key={record.id} aria-labelledby={`${record.id}-title`}>
               <div className="jrl__record-main">
                 <div className="jrl__record-meta"><span>{record.index} / PRODUCT</span><span className={`jrl__badge jrl__badge--${record.tone}`}>{record.releaseLabel}</span></div>
-                <div className="jrl__title-row"><h3 id={`${record.id}-title`}>{record.name}</h3><span className="jrl__version">{record.version}</span></div>
+                <div className="jrl__title-row"><h3 id={`${record.id}-title`}>{record.name}</h3><span className="jrl__version">{record.version}<CopyValue value={record.version} label={`${record.name} version`} compact /></span></div>
                 <p className="jrl__purpose">{record.purpose}</p>
 
                 <dl className="jrl__gates" aria-label={record.id === "ai-bridge-record" ? "AI Bridge readiness by deployment scope" : "JX-VGPU release boundaries"}>
@@ -36,13 +37,14 @@ export function ReleaseLedger() {
 
                 <div className="jrl__links">
                   <a href={record.release} target="_blank" rel="noopener noreferrer">Official release <ExternalLink size={14} aria-hidden="true" /></a>
+                  <CopyValue value={record.release} label={`${record.name} release link`} compact />
                   <a href={record.evidence} target="_blank" rel="noopener noreferrer">{record.evidenceLabel} <ExternalLink size={14} aria-hidden="true" /></a>
                   <a href="/products">Product details and downloads <ArrowUpRight size={15} aria-hidden="true" /></a>
                 </div>
               </div>
 
               <figure className="jrl__figure">
-                <img src={record.image} alt={record.imageAlt} loading="lazy" />
+                <img src={record.image} srcSet={record.imageSrcSet} sizes="(max-width: 760px) 100vw, 520px" width={record.imageWidth} height={record.imageHeight} alt={record.imageAlt} loading="lazy" decoding="async" />
                 <figcaption><span>{record.index} / DIAGRAM</span>{record.caption}</figcaption>
               </figure>
             </article>

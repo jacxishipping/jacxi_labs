@@ -57,7 +57,7 @@ export const JXIA_STATE_META: Record<JXIAState, StateMeta> = {
     expression: "Happy",
     priority: 5,
     message: "Hello! I'm JXIA, the JacxiLabs studio mascot.",
-    durationMs: 2600,
+    durationMs: 4200,
   },
   CURIOUS: {
     clip: "curious_tilt",
@@ -113,7 +113,6 @@ interface JXIASlice {
   pointer: { x: number; y: number };
   greetingMessage: string;
   reducedMotion: boolean;
-  glbAvailable: boolean;
 
   // Actions
   transition: (
@@ -128,7 +127,6 @@ interface JXIASlice {
   ) => void;
   setPointer: (x: number, y: number) => void;
   setReducedMotion: (value: boolean) => void;
-  setGlbAvailable: (value: boolean) => void;
 }
 
 let returnToIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -149,7 +147,6 @@ export const useJXIAStore = create<JXIASlice>((set, get) => ({
   pointer: { x: 0, y: 0 },
   greetingMessage: JXIA_STATE_META.GREETING.message,
   reducedMotion: false,
-  glbAvailable: false,
 
   transition: (nextState, options = {}) => {
     const current = get();
@@ -204,5 +201,4 @@ export const useJXIAStore = create<JXIASlice>((set, get) => ({
 
   setPointer: (x, y) => set({ pointer: { x, y } }),
   setReducedMotion: (value) => set({ reducedMotion: value }),
-  setGlbAvailable: (value) => set({ glbAvailable: value }),
 }));

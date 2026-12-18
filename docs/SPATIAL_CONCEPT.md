@@ -21,4 +21,4 @@ Product links and release versions are sourced from the public jacxishipping rep
 
 ## Contact intake
 
-Email delivery is unconfigured. The site keeps the contact form disabled and clearly states that form submissions are not sent. Visitors can email [jacxishipping@gmail.com](mailto:jacxishipping@gmail.com) directly or copy the address. The page explains that the disabled form does not transmit or store details and reminds visitors not to send passwords, API keys, or other secrets.
+The contact form composes a draft in the visitor's own email app via `mailto:`; the site itself does not transmit or store submissions. Visitors can also email [jacxishipping@gmail.com](mailto:jacxishipping@gmail.com) directly or copy the address. The page reminds visitors not to send passwords, API keys, or other secrets.

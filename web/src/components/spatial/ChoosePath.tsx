@@ -40,7 +40,7 @@ const paths: PathOption[] = [
   {
     id: "conversation",
     title: "Talk through an idea",
-    description: "Share the task, people, and constraints involved. Direct email is available while form delivery is unconfigured.",
+    description: "Share the task, people, and constraints involved. Direct email and the mailto composer are available; nothing is stored by this site.",
     links: [{ href: "/contact", label: "Contact jacxiLabs" }],
   },
 ];

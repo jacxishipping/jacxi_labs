@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { destinations, getDestination } from "@/data/destinations";
 import { DestinationInterface } from "@/components/spatial/DestinationInterface";
+import { DestinationMenu, DisplayControls, type ThemeChoice } from "@/components/spatial/DisplayControls";
 import { ReleaseLedger } from "@/components/spatial/ReleaseLedger";
 import { useJXIAStore } from "@/store/jxiaStore";
 import "./spatial-home.css";
@@ -14,6 +15,7 @@ type SceneProps = {
   phase: JourneyPhase;
   destinationSlug: string | null;
   quietMotion: boolean;
+  theme: ThemeChoice;
   storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
@@ -42,8 +44,10 @@ export function SpatialExperience() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [quietMotion, setQuietMotion] = useState(false);
   const [textFirst, setTextFirst] = useState(false);
+  const [theme, setTheme] = useState<ThemeChoice>("light");
   const [hintSlug, setHintSlug] = useState<string | null>(null);
   const [storyIndex, setStoryIndex] = useState(0);
+  const [settledIndex, setSettledIndex] = useState(0);
   const storyProgress = useRef(0);
   const storyRef = useRef<HTMLElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
@@ -56,6 +60,31 @@ export function SpatialExperience() {
   const jxiaState = useJXIAStore((state) => state.state);
   const jxiaGreeting = useJXIAStore((state) => state.greetingMessage);
   const sayHello = useCallback(() => useJXIAStore.getState().transition("GREETING", { force: true }), []);
+
+  const changeTextFirst = useCallback((value: boolean) => {
+    setTextFirst(value);
+    try { window.localStorage.setItem("jx.simpleView", value ? "1" : "0"); } catch {}
+  }, []);
+  const changeQuietMotion = useCallback((value: boolean) => {
+    setQuietMotion(value);
+    try { window.localStorage.setItem("jx.reduceMotion", value ? "1" : "0"); } catch {}
+  }, []);
+  const changeTheme = useCallback((value: ThemeChoice) => {
+    setTheme(value);
+    document.documentElement.dataset.theme = value;
+    try { window.localStorage.setItem("jx.theme", value); } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("jx.simpleView") === "1") setTextFirst(true);
+      if (window.localStorage.getItem("jx.reduceMotion") === "1") setQuietMotion(true);
+      if (window.localStorage.getItem("jx.theme") === "dark") {
+        setTheme("dark");
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     setWebgl(hasWebGL());
@@ -141,6 +170,19 @@ export function SpatialExperience() {
       document.documentElement.classList.remove("jx-scroll-ready");
     };
   }, [textFirst, storyProgress]);
+
+  const goToChapter = useCallback((index: number) => {
+    const stage = storyRef.current;
+    if (!stage) return;
+    const travel = Math.max(1, stage.offsetHeight - window.innerHeight);
+    const progress = 0.12 + ((index + 0.5) / destinations.length) * 0.77;
+    window.scrollTo({ top: stage.offsetTop + progress * travel, behavior: reducedMotion ? "auto" : "smooth" });
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledIndex(storyIndex), 700);
+    return () => window.clearTimeout(timer);
+  }, [storyIndex]);
 
   const begin = useCallback((slug: string, syncPath = true, openerId?: string) => {
     if (phase !== "idle" || destinationOpen) return;
@@ -238,19 +280,24 @@ export function SpatialExperience() {
 
   return (
     <main className={`spatial-home ${destinationOpen ? "is-destination" : ""} ${quietMode ? "quiet-motion" : ""} ${textFirst ? "text-first" : ""}`}>
+      <a className="skip-link" href="#jx-atlas-title">Skip the journey</a>
       <header className="spatial-header jx-header" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
         <a className="wordmark" href="/" aria-label="jacxiLabs home">
           <span className="wordmark-symbol" aria-hidden="true"><i /><i /><i /></span>
           <span>jacxi<span className="wordmark-light">Labs</span></span>
         </a>
         <div className="header-metadata jx-header__metadata"><span>AI SYSTEMS / ENGINEERED</span><span className="live-mark"><i /> BUILT FOR REAL WORK</span></div>
-        <div className="header-controls jx-header__controls" aria-label="Experience controls">
-          <button className="header-mode" type="button" aria-pressed={quietMode} disabled={reducedMotion} onClick={() => setQuietMotion((value) => !value)} title={reducedMotion ? "Reduced motion is enabled in your device settings." : "Reduce pointer and ambient motion."}>
-            {reducedMotion ? "Reduced motion" : quietMotion ? "Quiet motion: on" : "Quiet motion: off"}
-          </button>
-          <button className="header-mode" type="button" aria-pressed={textFirst} onClick={() => setTextFirst((value) => !value)}>
-            {textFirst ? "Text view: on" : "Text view: off"}
-          </button>
+        <div className="header-controls jx-header__controls">
+          <DestinationMenu />
+          <DisplayControls
+            textFirst={textFirst}
+            quietMotion={quietMotion}
+            reducedMotion={reducedMotion}
+            theme={theme}
+            onTextFirst={changeTextFirst}
+            onQuietMotion={changeQuietMotion}
+            onTheme={changeTheme}
+          />
         </div>
       </header>
 
@@ -264,7 +311,7 @@ export function SpatialExperience() {
           </div>
           {webgl && !textFirst && (
             <div className="spatial-canvas jx-observatory__canvas" aria-hidden="true">
-              <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} />
+              <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} theme={theme} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} />
             </div>
           )}
 
@@ -280,7 +327,6 @@ export function SpatialExperience() {
               <a className="jx-observatory__secondary" href="/contact">Contact <ArrowUpRight size={15} aria-hidden="true" /></a>
             </div>
             <p className="jx-observatory__scroll-hint"><span aria-hidden="true"><ArrowDown size={14} /></span> Scroll to travel through six thresholds</p>
-            <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{jxiaState === "GREETING" ? jxiaGreeting : ""}</span>
             <div className="jx-observatory__text-atlas" aria-label="Six destination links">
               {destinations.map((item) => (
                 <a key={item.slug} id={`text-destination-link-${item.slug}`} href={`/${item.slug}`} onClick={(event) => { event.preventDefault(); begin(item.slug, true, `text-destination-link-${item.slug}`); }}>
@@ -290,7 +336,7 @@ export function SpatialExperience() {
             </div>
           </div>
 
-          <div className="jx-observatory__chapter" ref={chapterRef} aria-live="polite" aria-atomic="true" inert>
+          <div className="jx-observatory__chapter" ref={chapterRef} inert>
             <p className="jx-observatory__eyebrow"><span>{currentChapter.index} / 06</span><span>DESTINATION IN VIEW</span></p>
             <h2>{currentChapter.label}</h2>
             <p className="jx-observatory__chapter-summary">{currentChapter.summary}</p>
@@ -299,12 +345,32 @@ export function SpatialExperience() {
             </button>
           </div>
 
-          <div className="jx-observatory__index" aria-hidden="true">
-            <div className="jx-observatory__index-track"><span ref={pathRef} /></div>
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{`Destination in view: ${destinations[settledIndex].label}`}</span>
+
+          <nav className="jx-observatory__index" aria-label="Threshold index">
+            <div className="jx-observatory__index-track" aria-hidden="true"><span ref={pathRef} /></div>
             <div className="jx-observatory__index-steps">
-              {destinations.map((item, index) => <span key={item.slug} className={index === storyIndex ? "is-active" : ""}>{item.index}<i /></span>)}
+              {destinations.map((item, index) => (
+                <button
+                  key={item.slug}
+                  type="button"
+                  className={index === storyIndex ? "is-active" : ""}
+                  aria-current={index === storyIndex ? "step" : undefined}
+                  aria-label={`Go to ${item.label}`}
+                  onClick={() => goToChapter(index)}
+                >
+                  {item.index}<i aria-hidden="true" />
+                </button>
+              ))}
             </div>
-          </div>
+          </nav>
+
+          {jxiaState === "GREETING" && (
+            <div className="jx-observatory__greeting" role="status" aria-live="polite" aria-atomic="true">
+              <span>JXIA</span>
+              <p>{jxiaGreeting}</p>
+            </div>
+          )}
 
           <div className="jx-observatory__guide" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
             <div><span>MEET YOUR GUIDE</span><p>Explore the building with JXIA.</p></div>
@@ -359,7 +425,7 @@ export function SpatialExperience() {
               <div><p className="jx-contact-band__eyebrow">NEXT / A DIRECT CONVERSATION</p><h2>Bring us the hard part.</h2><p>Start with the work, its constraints, and what a better outcome would look like.</p></div>
               <div className="jx-contact-band__action">
                 <a href="mailto:jacxishipping@gmail.com">Email jacxishipping@gmail.com <ArrowUpRight size={17} aria-hidden="true" /></a>
-                <span>Website form delivery remains unconfigured; email is the direct fallback.</span>
+                <span>The contact form composes a draft in your mail app; nothing is stored by this site.</span>
               </div>
             </div>
             <div className="jx-contact-band__foot"><span>JACXILABS / AI SYSTEMS, ENGINEERED</span><a href="#top">Return to the atrium ↑</a></div>

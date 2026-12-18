@@ -56,7 +56,7 @@ body {
 
 button, input, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 1px solid #625ccc; outline-offset: 4px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #625ccc; outline-offset: 4px; }
 
 .spatial-home { position: relative; width: 100%; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; background: #090a0d; }
 .spatial-canvas { position: absolute; inset: 0; z-index: 0; }
@@ -430,4 +430,61 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .spatial-home.quiet-motion .travel-indicator-line {
   animation: none !important;
   transition: none !important;
+}
+
+/* Branded 404 */
+.not-found { display: flex; min-height: 100svh; flex-direction: column; padding: 0 clamp(20px, 5vw, 64px) env(safe-area-inset-bottom); background: var(--ink); color: var(--paper); }
+.not-found__header { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 1px solid var(--line); color: var(--muted); font: 10px/1.2 "Courier New", ui-monospace, monospace; letter-spacing: .12em; }
+.not-found__header .wordmark { color: var(--paper); }
+.not-found__header .wordmark-light { color: var(--muted); }
+.not-found__header .wordmark-symbol i { background: var(--accent); }
+.not-found__body { width: min(1080px, 100%); margin: auto; padding: clamp(56px, 9vw, 120px) 0; }
+.not-found__eyebrow { color: var(--accent); font: 11px/1.35 "Courier New", ui-monospace, monospace; letter-spacing: .13em; }
+.not-found__body h1 { max-width: 14ch; margin: 22px 0 20px; font-size: clamp(46px, 7vw, 96px); font-weight: 500; line-height: .96; letter-spacing: -.07em; }
+.not-found__copy { max-width: 52ch; color: var(--muted); font-size: 15px; line-height: 1.65; }
+.not-found__primary { display: inline-flex; min-height: 46px; align-items: center; gap: 12px; margin-top: 28px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; text-decoration: none; }
+.not-found__primary:hover { filter: brightness(.92); }
+.not-found__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 54px; border-top: 1px solid var(--line); }
+.not-found__grid a { display: flex; min-height: 64px; align-items: center; gap: 10px; padding: 0 12px 0 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); color: var(--paper); font-size: 13px; text-decoration: none; }
+.not-found__grid a:nth-child(3n) { border-right: 0; padding-right: 0; }
+.not-found__grid a span { color: var(--accent); font: 10px/1 "Courier New", ui-monospace, monospace; }
+.not-found__grid a svg { margin-left: auto; color: var(--muted); }
+.not-found__grid a:hover { color: var(--accent); }
+.not-found__grid a:hover svg { color: var(--accent); }
+@media (max-width: 760px) {
+  .not-found__header > span { display: none; }
+  .not-found__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .not-found__grid a:nth-child(3n) { border-right: 1px solid var(--line); padding-right: 12px; }
+  .not-found__grid a:nth-child(2n) { border-right: 0; padding-right: 0; }
+}
+
+/* Cross-document route transitions where supported. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: jx-route-out .18s ease-in both; }
+::view-transition-new(root) { animation: jx-route-in .28s ease-out both; }
+@keyframes jx-route-out { to { opacity: 0; } }
+@keyframes jx-route-in { from { opacity: 0; } }
+
+@media (forced-colors: active) {
+  button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid Highlight; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .jx-ceramic-card { background: #fff; backdrop-filter: none; }
+}
+
+/* Copy-value control */
+.copy-value { display: inline-flex; min-width: 28px; min-height: 28px; align-items: center; justify-content: center; gap: 6px; padding: 0 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 10px/1 "Courier New", ui-monospace, monospace; letter-spacing: .04em; cursor: pointer; }
+.copy-value:hover { border-color: var(--accent); color: var(--accent); }
+.copy-value--compact { width: 28px; padding: 0; }
+.copy-value.is-copied { border-color: #176747; color: #176747; }
+
+/* Nocturne theme */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #0e0f14;
+  --paper: #ecebe6;
+  --muted: #a2a4ac;
+  --quiet: #85878f;
+  --line: rgba(236, 235, 230, .18);
+  --accent: #a7a1ff;
 }

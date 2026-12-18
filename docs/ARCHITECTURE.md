@@ -64,7 +64,7 @@ Nine canonical states in `src/store/jxiaStore.ts`:
 | State | Default Clip | Default Expression | Expression Priority | Entry Triggers | Exit / Auto-Transition |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `IDLE` | `idle_loop` | `Neutral` | 1 | Default boot, after transient gestures finish | Remains until triggered |
-| `GREETING` | `greeting_wave` | `Happy` | 5 | "Say hello" guide button, clicking the mascot | Auto-returns to `IDLE` after 2.6s |
+| `GREETING` | `greeting_wave` | `Happy` | 5 | "Say hello" guide button, clicking the mascot | Auto-returns to `IDLE` after 4.2s |
 | `CURIOUS` | `curious_tilt` | `Curious` | 3 | Hovering the mascot | Returns to `IDLE` on pointer leave |
 | `THINKING` | `thinking_pose` | `Thinking` | 4 | Clicking "Think" in panel or Research section | Manual or next trigger |
 | `LISTENING` | `listening_pose` | `Listening` | 4 | Clicking "Listen" in panel or Support section | Manual or next trigger |

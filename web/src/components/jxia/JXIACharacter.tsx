@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { JXIAAnimationController } from "./JXIAAnimationController";
 import { JXIAExpressionController } from "./JXIAExpressionController";
-import { useJXIAStore } from "@/store/jxiaStore";
 
 const MODEL_URL = "/models/jxia.glb";
+
+useGLTF.preload(MODEL_URL);
 
 interface JXIACharacterProps {
   compact?: boolean;
@@ -294,40 +295,29 @@ function JXIAProceduralCeramic({
   );
 }
 
+class ModelBoundary extends React.Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 /**
  * JXIACharacter
- * Probes /public/models/jxia.glb once cleanly (no 404 console crash) and
- * renders the GLB when available, or the procedural ceramic fallback otherwise.
+ * Preloads the official GLB and renders it inside the shared canvas, with the
+ * procedural ceramic character as both the loading state and the error fallback.
  */
 export function JXIACharacter(props: JXIACharacterProps) {
-  const glbAvailable = useJXIAStore((s) => s.glbAvailable);
-  const setGlbAvailable = useJXIAStore((s) => s.setGlbAvailable);
-  const [checked, setChecked] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    fetch(MODEL_URL, { method: "HEAD", signal: controller.signal })
-      .then((res) => {
-        if (!active) return;
-        const contentType = res.headers.get("content-type") ?? "";
-        const looksLikeModel = !contentType || /model\/gltf|application\/octet-stream|application\/gltf-buffer/i.test(contentType);
-        setGlbAvailable(res.ok && looksLikeModel);
-      })
-      .catch(() => {
-        if (active && !controller.signal.aborted) setGlbAvailable(false);
-      })
-      .finally(() => {
-        if (active) setChecked(true);
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [setGlbAvailable]);
-
-  if (checked && glbAvailable) {
-    return <JXIAGlbModel {...props} />;
-  }
-  return <JXIAProceduralCeramic {...props} />;
+  return (
+    <ModelBoundary fallback={<JXIAProceduralCeramic {...props} />}>
+      <Suspense fallback={<JXIAProceduralCeramic {...props} />}>
+        <JXIAGlbModel {...props} />
+      </Suspense>
+    </ModelBoundary>
+  );
 }

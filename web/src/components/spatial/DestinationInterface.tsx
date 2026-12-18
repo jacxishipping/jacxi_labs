@@ -14,10 +14,21 @@ function sectionId(title: string) {
 }
 
 export function DestinationInterface({ destination, onReturn }: Props) {
+  const position = destinations.findIndex((item) => item.slug === destination.slug);
+  const previous = position > 0 ? destinations[position - 1] : null;
+  const next = position < destinations.length - 1 ? destinations[position + 1] : null;
+  const toc = destination.slug === "products"
+    ? [{ id: "ai-bridge", label: "AI Bridge" }, { id: "jx-vgpu", label: "JX-VGPU" }]
+    : destination.slug === "contact"
+      ? [{ id: "contact-intake", label: "Email and form" }]
+      : destination.sections.map((section) => ({ id: sectionId(section.title), label: section.title }));
   return (
     <section className={`destination-screen ${onReturn ? "destination-overlay" : "destination-route"}`} aria-labelledby="destination-title">
       <header className="destination-header">
-        <a className="wordmark wordmark-small" href="/" aria-label="jacxiLabs home"><span className="wordmark-symbol" aria-hidden="true"><i /><i /><i /></span><span>jacxi<span className="wordmark-light">Labs</span></span></a>
+        <div className="destination-header-brand">
+          <a className="wordmark wordmark-small" href="/" aria-label="jacxiLabs home"><span className="wordmark-symbol" aria-hidden="true"><i /><i /><i /></span><span>jacxi<span className="wordmark-light">Labs</span></span></a>
+          <span className="destination-crumb" aria-hidden="true">/ {destination.label.toLowerCase()}</span>
+        </div>
         {onReturn ? (
           <button className="return-link" type="button" onClick={onReturn}><ArrowLeft size={15} aria-hidden="true" /> <span>Back to building</span><span className="return-key">ESC</span></button>
         ) : (
@@ -45,10 +56,20 @@ export function DestinationInterface({ destination, onReturn }: Props) {
             <p className="destination-count">{destination.index}<span> / 06</span></p>
             <h1 id="destination-title" tabIndex={-1}>{destination.title}</h1>
             <p className="destination-summary">{destination.summary}</p>
+            {toc.length > 1 && (
+              <nav className="destination-toc" aria-label="On this page">
+                <p>On this page</p>
+                <ol>
+                  {toc.map((entry, index) => (
+                    <li key={entry.id}><a href={`#${entry.id}`}><span>{String(index + 1).padStart(2, "0")}</span>{entry.label}</a></li>
+                  ))}
+                </ol>
+              </nav>
+            )}
           </div>
           <div className="destination-content-column">
             <p className="destination-intro">{destination.intro}</p>
-            {destination.slug === "contact" ? <ContactForm /> : destination.slug === "products" ? (
+            {destination.slug === "contact" ? <div id="contact-intake"><ContactForm /></div> : destination.slug === "products" ? (
               <ProductShowcase />
             ) : (
               <>
@@ -70,6 +91,14 @@ export function DestinationInterface({ destination, onReturn }: Props) {
             )}
           </div>
         </div>
+        <nav className="destination-pagination" aria-label="Destination pages">
+          {previous ? (
+            <Link className="destination-page-link" href={`/${previous.slug}`}><span>Previous</span><strong><ArrowLeft size={14} aria-hidden="true" /> {previous.label}</strong></Link>
+          ) : <span />}
+          {next ? (
+            <Link className="destination-page-link destination-page-link--next" href={`/${next.slug}`}><span>Next</span><strong>{next.label} <ArrowUpRight size={14} aria-hidden="true" /></strong></Link>
+          ) : <span />}
+        </nav>
         <footer className="destination-footer"><span>JACXILABS / {destination.label.toUpperCase()}</span><span>DESIGNED FOR WHAT WORKS&nbsp; ↗</span></footer>
       </div>
     </section>

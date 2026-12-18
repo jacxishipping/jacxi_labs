@@ -114,3 +114,29 @@
 @media (prefers-reduced-motion: reduce) {
   .jrl__links a { transition: none; }
 }
+
+.jrl__version { display: inline-flex; align-items: center; gap: 8px; }
+.jrl__figure img { aspect-ratio: auto; }
+.jrl .copy-value { border-color: var(--jrl-line); color: var(--jrl-muted); }
+.jrl .copy-value:hover { border-color: var(--jrl-accent); color: var(--jrl-accent); }
+.jrl .copy-value.is-copied { border-color: var(--jrl-positive); color: var(--jrl-positive); }
+@container (max-width: 850px) {
+  .jrl__figure img { aspect-ratio: auto; }
+}
+
+/* Nocturne theme */
+[data-theme="dark"] .jrl {
+  --jrl-bg: #101116;
+  --jrl-surface: #17181f;
+  --jrl-ink: #ecebe6;
+  --jrl-muted: #a2a4ac;
+  --jrl-line: rgba(236, 235, 230, .18);
+  --jrl-soft-line: rgba(236, 235, 230, .1);
+  --jrl-accent: #a7a1ff;
+  --jrl-positive: #6fcf9b;
+  --jrl-warning: #e0b15e;
+  --jrl-negative: #f08c84;
+}
+[data-theme="dark"] .jrl__purpose { color: #c4c5cb !important; }
+[data-theme="dark"] .jrl__links a { color: #c4c5cb; }
+[data-theme="dark"] .jrl__figure img { background: #17181f; }

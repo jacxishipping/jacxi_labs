@@ -21,6 +21,7 @@ type Props = {
   phase: JourneyPhase;
   destinationSlug: string | null;
   quietMotion: boolean;
+  theme: "light" | "dark";
   storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
@@ -160,7 +161,7 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
   );
 }
 
-function Room({ index, x, z, mobile, onSelect, disabled, selected, quietMotion }: { index: number; x: number; z: number; mobile: boolean; onSelect: (slug: string) => void; disabled: boolean; selected: boolean; quietMotion: boolean }) {
+function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMotion }: { index: number; x: number; z: number; mobile: boolean; dark: boolean; onSelect: (slug: string) => void; disabled: boolean; selected: boolean; quietMotion: boolean }) {
   const [hovered, setHovered] = useState(false);
   const groupRef = useRef<THREE.Group>(null);
   const destination = destinations[index];
@@ -169,8 +170,8 @@ function Room({ index, x, z, mobile, onSelect, disabled, selected, quietMotion }
   const roomHeight = mobile ? 3.42 : 3.82;
   const roomCenterZ = -roomDepth / 2 + 0.025;
   const backZ = -roomDepth + 0.07;
-  const frameColor = highlighted ? "#e7e3f5" : index % 2 === 0 ? "#cfcbc2" : "#c2beb5";
-  const roomWallColor = index % 2 === 0 ? "#dedbd3" : "#d7d4cc";
+  const frameColor = highlighted ? "#e7e3f5" : dark ? (index % 2 === 0 ? "#3b3c46" : "#34353e") : index % 2 === 0 ? "#cfcbc2" : "#c2beb5";
+  const roomWallColor = dark ? (index % 2 === 0 ? "#26272f" : "#22232b") : index % 2 === 0 ? "#dedbd3" : "#d7d4cc";
   const showLeftWall = !mobile;
   const showRightWall = !mobile;
   const select = (event: ThreeEvent<PointerEvent>) => {
@@ -200,10 +201,10 @@ function Room({ index, x, z, mobile, onSelect, disabled, selected, quietMotion }
     <group ref={groupRef} position={[x, 0, z]} onPointerOver={hoverOn} onPointerOut={hoverOff} onClick={select}>
       {/* A room, not a repeated doorway: stone floor, deep plaster walls, back panels, and a coffered ceiling. */}
       <mesh position={[0, -0.005, roomCenterZ]} receiveShadow>
-        <boxGeometry args={[2.52, 0.1, roomDepth]} /><meshStandardMaterial color={index % 2 === 0 ? "#e3dfd6" : "#dedad1"} roughness={0.82} />
+        <boxGeometry args={[2.52, 0.1, roomDepth]} /><meshStandardMaterial color={dark ? (index % 2 === 0 ? "#1d1e26" : "#1a1b23") : index % 2 === 0 ? "#e3dfd6" : "#dedad1"} roughness={0.82} />
       </mesh>
       <mesh position={[0, 0.052, roomCenterZ + 0.06]}>
-        <boxGeometry args={[2.34, 0.012, roomDepth - 0.25]} /><meshStandardMaterial color="#ebe8e1" roughness={0.74} />
+        <boxGeometry args={[2.34, 0.012, roomDepth - 0.25]} /><meshStandardMaterial color={dark ? "#2a2b34" : "#ebe8e1"} roughness={0.74} />
       </mesh>
       {showLeftWall && <mesh position={[-1.22, roomHeight / 2, roomCenterZ]} castShadow receiveShadow>
         <boxGeometry args={[0.12, roomHeight, roomDepth - 0.06]} /><meshStandardMaterial color={roomWallColor} roughness={0.78} />
@@ -215,19 +216,19 @@ function Room({ index, x, z, mobile, onSelect, disabled, selected, quietMotion }
         <boxGeometry args={[2.56, roomHeight, 0.13]} /><meshStandardMaterial color={roomWallColor} roughness={0.76} />
       </mesh>}
       {!mobile && <mesh position={[0, roomHeight * 0.52, backZ + 0.075]}>
-        <boxGeometry args={[1.92, roomHeight * 0.67, 0.025]} /><meshStandardMaterial color="#e9e6de" roughness={0.64} />
+        <boxGeometry args={[1.92, roomHeight * 0.67, 0.025]} /><meshStandardMaterial color={dark ? "#2c2d36" : "#e9e6de"} roughness={0.64} />
       </mesh>}
       {Array.from({ length: mobile ? 3 : 5 }, (_, i) => {
         const ribZ = -0.56 - i * ((roomDepth - 1.1) / Math.max(1, (mobile ? 2 : 4)));
-        return <mesh key={`ceiling-rib-${i}`} position={[0, roomHeight - 0.12, ribZ]} castShadow><boxGeometry args={[2.38, 0.1, 0.1]} /><meshStandardMaterial color="#c9c5bc" roughness={0.6} metalness={0.06} /></mesh>;
+        return <mesh key={`ceiling-rib-${i}`} position={[0, roomHeight - 0.12, ribZ]} castShadow><boxGeometry args={[2.38, 0.1, 0.1]} /><meshStandardMaterial color={dark ? "#3a3b45" : "#c9c5bc"} roughness={0.6} metalness={0.06} /></mesh>;
       })}
       {!mobile && [-1.04, 1.04].map((xSide) => (
         <group key={`wall-molding-${xSide}`}>
-          {[0.27, roomHeight - 0.3].map((y) => <mesh key={`molding-${xSide}-${y}`} position={[xSide, y, roomCenterZ]}><boxGeometry args={[0.018, 0.045, roomDepth - 0.3]} /><meshStandardMaterial color="#bdb8af" roughness={0.55} /></mesh>)}
+          {[0.27, roomHeight - 0.3].map((y) => <mesh key={`molding-${xSide}-${y}`} position={[xSide, y, roomCenterZ]}><boxGeometry args={[0.018, 0.045, roomDepth - 0.3]} /><meshStandardMaterial color={dark ? "#41424c" : "#bdb8af"} roughness={0.55} /></mesh>)}
         </group>
       ))}
       {!mobile && [0.1, roomHeight * 0.98].map((y, edge) => (
-        <mesh key={`back-molding-${edge}`} position={[0, y, backZ + 0.09]}><boxGeometry args={[1.96, 0.035, 0.035]} /><meshStandardMaterial color="#c7c3ba" roughness={0.54} /></mesh>
+        <mesh key={`back-molding-${edge}`} position={[0, y, backZ + 0.09]}><boxGeometry args={[1.96, 0.035, 0.035]} /><meshStandardMaterial color={dark ? "#42434d" : "#c7c3ba"} roughness={0.54} /></mesh>
       ))}
       <mesh position={[0, 0.062, roomCenterZ]}>
         <boxGeometry args={[0.018, 0.012, roomDepth - 0.48]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.42 : hovered ? 0.27 : 0.11} />
@@ -241,23 +242,23 @@ function Room({ index, x, z, mobile, onSelect, disabled, selected, quietMotion }
       <mesh position={[0.98, 1.82, 0.02]} castShadow receiveShadow>
         <boxGeometry args={[0.34, 3.64, 0.55]} />{frameMaterial}
       </mesh>
-      <mesh position={[-0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color="#b8b3aa" roughness={0.65} /></mesh>
-      <mesh position={[0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color="#b8b3aa" roughness={0.65} /></mesh>
+      <mesh position={[-0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color={dark ? "#2f3039" : "#b8b3aa"} roughness={0.65} /></mesh>
+      <mesh position={[0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color={dark ? "#2f3039" : "#b8b3aa"} roughness={0.65} /></mesh>
       <mesh position={[0, 3.74, 0.02]} castShadow receiveShadow>
         <boxGeometry args={[2.52, 0.34, 0.65]} />{frameMaterial}
       </mesh>
-      <mesh position={[0, 3.94, 0.02]} castShadow><boxGeometry args={[2.62, 0.08, 0.72]} /><meshStandardMaterial color="#e7e3db" roughness={0.58} /></mesh>
+      <mesh position={[0, 3.94, 0.02]} castShadow><boxGeometry args={[2.62, 0.08, 0.72]} /><meshStandardMaterial color={dark ? "#2b2c35" : "#e7e3db"} roughness={0.58} /></mesh>
       <mesh position={[-0.78, 1.83, 0.305]}><boxGeometry args={[0.025, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.9 : hovered ? 0.55 : 0.25} /></mesh>
       <mesh position={[0.78, 1.83, 0.305]}><boxGeometry args={[0.025, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.9 : hovered ? 0.55 : 0.25} /></mesh>
       <mesh position={[0, 3.51, 0.35]}><boxGeometry args={[1.54, 0.022, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.82 : hovered ? 0.5 : 0.22} /></mesh>
-      <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color="#aaa69e" roughness={0.68} metalness={0.08} /></mesh>
+      <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color={dark ? "#33343d" : "#aaa69e"} roughness={0.68} metalness={0.08} /></mesh>
       <mesh position={[0, 0.18, 0.93]}><boxGeometry args={[0.72, 0.018, 0.018]} /><meshBasicMaterial color={highlighted ? "#625bd5" : "#77747d"} /></mesh>
       {highlighted && <pointLight position={[0, 2.1, 0.9]} color="#746ee2" intensity={selected ? 0.48 : 0.22} distance={3.2} decay={2} />}
     </group>
   );
 }
 
-function Canopy({ mobile, storyProgress }: { mobile: boolean; storyProgress: MutableRefObject<number> }) {
+function Canopy({ mobile, dark, storyProgress }: { mobile: boolean; dark: boolean; storyProgress: MutableRefObject<number> }) {
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!group.current) return;
@@ -268,12 +269,12 @@ function Canopy({ mobile, storyProgress }: { mobile: boolean; storyProgress: Mut
     <group ref={group}>
       <mesh position={[0, 4.42, mobile ? -7.3 : -3.6]} castShadow receiveShadow>
         <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} />
-        <meshStandardMaterial color="#d3d0c8" roughness={0.72} metalness={0.1} />
+        <meshStandardMaterial color={dark ? "#24252d" : "#d3d0c8"} roughness={0.72} metalness={0.1} />
       </mesh>
       {Array.from({ length: mobile ? 7 : 15 }, (_, i) => (
         <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, mobile ? -7.3 : -3.6]} castShadow>
           <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} />
-          <meshStandardMaterial color="#a19e97" roughness={0.52} metalness={0.28} />
+          <meshStandardMaterial color={dark ? "#35363f" : "#a19e97"} roughness={0.52} metalness={0.28} />
         </mesh>
       ))}
     </group>
@@ -318,9 +319,10 @@ function RouteTrace({ mobile, storyProgress }: { mobile: boolean; storyProgress:
   return <mesh geometry={geometry} material={material} renderOrder={4} />;
 }
 
-function Architecture({ phase, destinationSlug, quietMotion, storyProgress, onSelect, onArrive }: Props) {
+function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgress, onSelect, onArrive }: Props) {
   const viewport = useThree((state) => state.size);
   const mobile = viewport.width <= 760;
+  const dark = theme === "dark";
   const portalLayout = mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]);
   const guideRef = useRef<THREE.Group>(null);
   useFrame(() => {
@@ -328,35 +330,35 @@ function Architecture({ phase, destinationSlug, quietMotion, storyProgress, onSe
   });
   return (
     <>
-      <color attach="background" args={["#f2f1ec"]} />
-      <fog attach="fog" args={["#f2f1ec", 20, 39]} />
-      <ambientLight intensity={0.82} />
-      <hemisphereLight args={["#ffffff", "#b6b0a4", 1.05]} />
-      <directionalLight position={[-5, 9, 7]} intensity={1.65} color="#fff9ed" />
-      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={9} distance={22} color="#d7d2ff" />
+      <color attach="background" args={[dark ? "#0f1015" : "#f2f1ec"]} />
+      <fog attach="fog" args={[dark ? "#0f1015" : "#f2f1ec", 20, 39]} />
+      <ambientLight intensity={dark ? 0.42 : 0.82} />
+      <hemisphereLight args={["#ffffff", dark ? "#33343d" : "#b6b0a4", dark ? 0.55 : 1.05]} />
+      <directionalLight position={[-5, 9, 7]} intensity={dark ? 0.8 : 1.65} color={dark ? "#cfd2ff" : "#fff9ed"} />
+      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={dark ? 7 : 9} distance={22} color="#b7b0ff" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]} receiveShadow>
         <planeGeometry args={[34, 34]} />
-        <meshStandardMaterial color="#e8e6df" roughness={0.82} metalness={0.06} />
+        <meshStandardMaterial color={dark ? "#1a1b22" : "#e8e6df"} roughness={0.82} metalness={0.06} />
       </mesh>
       {/* Fine inlaid floor seams provide scale and a quiet route through the installation. */}
       {Array.from({ length: 13 }, (_, i) => (
         <mesh key={`floor-seam-${i}`} position={[-15 + i * 2.5, 0.006, -3]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color="#d0cdc5" />
+          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d0cdc5"} />
         </mesh>
       ))}
       {Array.from({ length: 9 }, (_, i) => (
         <mesh key={`cross-seam-${i}`} position={[0, 0.007, 6 - i * 2.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color="#d0cdc5" />
+          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d0cdc5"} />
         </mesh>
       ))}
       {/* The canopy rises once with the visitor's scroll to reveal the connected thresholds. */}
-      <Canopy mobile={mobile} storyProgress={storyProgress} />
+      <Canopy mobile={mobile} dark={dark} storyProgress={storyProgress} />
       <mesh position={[0, 2.8, mobile ? -16.7 : -8.3]} receiveShadow>
-        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color="#e0ddd5" roughness={0.78} metalness={0.06} />
+        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color={dark ? "#1c1d25" : "#e0ddd5"} roughness={0.78} metalness={0.06} />
       </mesh>
       {Array.from({ length: mobile ? 5 : 12 }, (_, i) => (
         <mesh key={`back-fin-${i}`} position={[mobile ? -2.4 + i * 1.2 : -8 + i * 1.45, 2.75, mobile ? -16.5 : -8.1]}>
-          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color="#b7b3aa" roughness={0.68} metalness={0.18} />
+          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color={dark ? "#33343d" : "#b7b3aa"} roughness={0.68} metalness={0.18} />
         </mesh>
       ))}
       {/* The six rooms now carry the visual story; keep the atrium sightline open between them. */}
@@ -393,7 +395,7 @@ function Architecture({ phase, destinationSlug, quietMotion, storyProgress, onSe
         </group>
       )}
       {destinations.map((destination, index) => (
-        <Room key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} mobile={mobile} onSelect={onSelect} disabled={phase !== "idle"} selected={destinationSlug === destination.slug} quietMotion={quietMotion} />
+        <Room key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} mobile={mobile} dark={dark} onSelect={onSelect} disabled={phase !== "idle"} selected={destinationSlug === destination.slug} quietMotion={quietMotion} />
       ))}
       <RouteTrace mobile={mobile} storyProgress={storyProgress} />
       <CameraJourney phase={phase} destinationSlug={destinationSlug} quietMotion={quietMotion} storyProgress={storyProgress} onArrive={onArrive} />
