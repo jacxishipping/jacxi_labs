@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { JXIACharacter } from "@/components/jxia/JXIACharacter";
 import { destinations } from "@/data/destinations";
 
 const portalX = [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5];
@@ -126,6 +127,17 @@ function Architecture({ phase, destinationSlug, onSelect, onArrive }: Props) {
           <boxGeometry args={[1.48, 0.24, 0.86]} /><meshStandardMaterial color="#89858d" roughness={0.58} metalness={0.18} />
         </mesh>
       </group>
+      {/* JXIA stands in a portal gap as the atrium guide, inside this shared canvas. */}
+      {!destinationSlug && (
+        <group
+          position={mobile ? [0, 0.92, -2.3] : [5.2, 0.92, portalZ]}
+          scale={mobile ? 0.42 : 0.64}
+        >
+          <Suspense fallback={null}>
+            <JXIACharacter compact={mobile} />
+          </Suspense>
+        </group>
+      )}
       {destinations.map((destination, index) => (
         <Portal key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} onSelect={onSelect} disabled={phase !== "idle"} />
       ))}

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { destinations, getDestination } from "@/data/destinations";
 import { DestinationInterface } from "@/components/spatial/DestinationInterface";
+import { useJXIAStore } from "@/store/jxiaStore";
 
 type JourneyPhase = "idle" | "forward" | "reverse" | "arrived";
 type SceneProps = {
@@ -38,8 +39,11 @@ export function SpatialExperience() {
   useEffect(() => {
     setWebgl(hasWebGL());
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(motion.matches);
-    const updateMotion = () => setReducedMotion(motion.matches);
+    const updateMotion = () => {
+      setReducedMotion(motion.matches);
+      useJXIAStore.getState().setReducedMotion(motion.matches);
+    };
+    updateMotion();
     motion.addEventListener?.("change", updateMotion);
     return () => motion.removeEventListener?.("change", updateMotion);
   }, []);
