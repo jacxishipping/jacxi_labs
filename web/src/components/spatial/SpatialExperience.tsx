@@ -449,7 +449,7 @@ export function SpatialExperience() {
 
           <div className="jx-observatory__intro" ref={introRef}>
             <div className="jx-observatory__eyebrow"><span>JX / 01</span><span>AI SYSTEMS FOR REAL WORK</span></div>
-            <h1 id="home-title" tabIndex={-1}>Intelligence,<br />built for <em>work.</em></h1>
+            <h1 id="home-title" tabIndex={-1}>Intelligence,<br />built for<br /><em>work.</em></h1>
             <p className="jx-observatory__lede">From the first idea to the systems behind it, we shape AI around the work people actually do.</p>
             <p className="jx-observatory__services">Agentic AI <i>/</i> Automation <i>/</i> AI infrastructure <i>/</i> Intelligent workflows <i>/</i> AI applications <i>/</i> Multimodal systems</p>
             <div className="jx-observatory__actions">
