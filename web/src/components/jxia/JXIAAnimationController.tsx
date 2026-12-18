@@ -42,6 +42,9 @@ export function JXIAAnimationController({
   const currentActionRef = useRef<THREE.AnimationAction | null>(null);
   const clockRef = useRef(0);
   const gazeRef = useRef({ x: 0, y: 0 });
+  const gazeOffsetRef = useRef(new THREE.Quaternion());
+  const inverseGazeRef = useRef(new THREE.Quaternion());
+  const gazeEulerRef = useRef(new THREE.Euler());
 
   // Crossfade GLB NLA clips cleanly
   useEffect(() => {
@@ -69,14 +72,17 @@ export function JXIAAnimationController({
     const { state, clip, pointer, reducedMotion } = useJXIAStore.getState();
 
     if (mixer) {
+      // Remove the prior additive offset first: a held mixer pose may not rewrite its quaternion every frame.
+      if (glbHead) glbHead.quaternion.multiply(inverseGazeRef.current.copy(gazeOffsetRef.current).invert());
       mixer.update(reducedMotion ? dt * 0.15 : dt);
       if (glbHead) {
         const targetX = reducedMotion || state === "SLEEPING" ? 0 : -THREE.MathUtils.clamp(pointer.y, -1, 1) * 0.12;
         const targetY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * (compact ? 0.12 : 0.22);
         gazeRef.current.x = THREE.MathUtils.damp(gazeRef.current.x, targetX, 7.5, dt);
         gazeRef.current.y = THREE.MathUtils.damp(gazeRef.current.y, targetY, 7.5, dt);
-        glbHead.rotateX(gazeRef.current.x);
-        glbHead.rotateY(gazeRef.current.y);
+        gazeEulerRef.current.set(gazeRef.current.x, gazeRef.current.y, 0, "XYZ");
+        gazeOffsetRef.current.setFromEuler(gazeEulerRef.current);
+        glbHead.quaternion.multiply(gazeOffsetRef.current);
       }
       return;
     }
