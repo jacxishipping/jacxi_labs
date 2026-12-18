@@ -5,6 +5,7 @@ import { destinations } from "@/data/destinations";
 import { ContactForm } from "@/components/spatial/ContactForm";
 import { ProductShowcase } from "@/components/spatial/ProductShowcase";
 import { ChoosePath } from "@/components/spatial/ChoosePath";
+import "@/components/spatial/destination-interface.css";
 
 type Props = { destination: Destination; onReturn?: () => void };
 
@@ -24,7 +25,7 @@ export function DestinationInterface({ destination, onReturn }: Props) {
         )}
       </header>
 
-      <nav className="destination-index-bar" aria-label="Destination index">
+      <nav className="destination-index-bar" aria-label="Main destinations">
         {destinations.map((item) => (
           <Link
             key={item.slug}

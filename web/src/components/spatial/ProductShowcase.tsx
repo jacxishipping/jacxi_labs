@@ -9,7 +9,7 @@ function ExternalLinks({ title, links }: { title: string; links: ProductLink[] }
       <ul>
         {links.map((link) => (
           <li key={link.href}>
-            <a href={link.href} target="_blank" rel="noreferrer">{link.label}<ArrowUpRight size={12} aria-hidden="true" /></a>
+            <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<ArrowUpRight size={14} aria-hidden="true" /></a>
           </li>
         ))}
       </ul>
@@ -22,7 +22,7 @@ const jxVgpuRelease = "https://github.com/jacxishipping/JXGPU/releases/tag/v0.2.
 
 export function ProductShowcase() {
   return (
-    <div className="product-showcase" aria-label="Verified product records">
+    <section className="product-showcase" aria-label="Verified product records">
       <article className="product-card" id="ai-bridge" aria-labelledby="ai-bridge-title">
         <div className="product-card-heading">
           <div><p className="product-kicker">POLICY-GOVERNED COMPUTER CONTROL</p><h2 id="ai-bridge-title">AI Bridge</h2></div>
@@ -92,6 +92,6 @@ export function ProductShowcase() {
         </div>
       </article>
       <p className="product-source-note"><FileText size={13} aria-hidden="true" /> Release versions and package links point to the official jacxishipping GitHub repositories.</p>
-    </div>
+    </section>
   );
 }

@@ -34,11 +34,13 @@ function Portal({ index, x, z, onSelect, disabled, selected, quietMotion }: { in
     event.stopPropagation();
     if (!disabled) onSelect(destination.slug);
   };
-  const hoverOn = () => {
+  const hoverOn = (event: ThreeEvent<PointerEvent>) => {
+    if (event.nativeEvent.pointerType === "touch") return;
     setHovered(true);
     document.body.style.cursor = disabled ? "default" : "pointer";
   };
-  const hoverOff = () => {
+  const hoverOff = (event: ThreeEvent<PointerEvent>) => {
+    if (event.nativeEvent.pointerType === "touch") return;
     setHovered(false);
     document.body.style.cursor = "default";
   };
@@ -97,7 +99,7 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
       <ambientLight intensity={0.82} />
       <hemisphereLight args={["#ffffff", "#b6b0a4", 1.05]} />
       <directionalLight position={[-5, 9, 7]} intensity={1.65} color="#fff9ed" />
-      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={18} distance={24} color="#d7d2ff" />
+      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={9} distance={22} color="#d7d2ff" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]} receiveShadow>
         <planeGeometry args={[34, 34]} />
         <meshStandardMaterial color="#e8e6df" roughness={0.82} metalness={0.06} />
@@ -153,12 +155,14 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
               compact={mobile}
               onPointerOver={(event) => {
                 event.stopPropagation();
+                if (event.nativeEvent.pointerType === "touch") return;
                 document.body.style.cursor = "pointer";
                 const store = useJXIAStore.getState();
                 if (store.state === "IDLE" || store.state === "SLEEPING") store.transition("CURIOUS", { force: true });
               }}
               onPointerOut={(event) => {
                 event.stopPropagation();
+                if (event.nativeEvent.pointerType === "touch") return;
                 document.body.style.cursor = "default";
                 const store = useJXIAStore.getState();
                 if (store.state === "CURIOUS") store.transition("IDLE", { force: true });
@@ -257,7 +261,38 @@ function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<P
 }
 
 export function SpatialWorld(props: Props) {
-  const compact = typeof window !== "undefined" && window.innerWidth <= 760;
+  const [compact, setCompact] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [shouldRender, setShouldRender] = useState(true);
+  const canvasElement = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const updateCompact = () => setCompact(window.innerWidth <= 760);
+    updateCompact();
+    window.addEventListener("resize", updateCompact, { passive: true });
+    return () => window.removeEventListener("resize", updateCompact);
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasElement.current;
+    if (!canvas) return;
+    let inView = true;
+    const update = () => setShouldRender(inView && document.visibilityState === "visible");
+    const observer = typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+          update();
+        }, { rootMargin: "96px" });
+    observer?.observe(canvas);
+    document.addEventListener("visibilitychange", update);
+    update();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [canvasReady]);
+
   useEffect(() => {
     const setPointer = useJXIAStore.getState().setPointer;
     const trackPointer = (event: PointerEvent) => {
@@ -276,11 +311,16 @@ export function SpatialWorld(props: Props) {
   }, []);
   return (
     <Canvas
-      dpr={compact ? [1, 1.2] : [1, 1.65]}
+      dpr={compact ? [1, 1.2] : [1, 1.5]}
+      frameloop={shouldRender || props.phase === "forward" || props.phase === "reverse" ? "always" : "never"}
       camera={{ position: [0, 2.65, 13], fov: 36, near: 0.1, far: 60 }}
-      gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+      gl={{ antialias: true, powerPreference: "low-power", alpha: false }}
       shadows={!compact}
       aria-hidden="true"
+      onCreated={({ gl }) => {
+        canvasElement.current = gl.domElement;
+        setCanvasReady(true);
+      }}
     >
       <Architecture {...props} />
     </Canvas>

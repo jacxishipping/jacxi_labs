@@ -58,8 +58,8 @@ function useCeramicMaterials() {
     });
     const ring = new THREE.MeshStandardMaterial({
       color: new THREE.Color("#6366F1"),
-      emissive: new THREE.Color("#8B5CF6"),
-      emissiveIntensity: 0.9,
+      emissive: new THREE.Color("#7772D8"),
+      emissiveIntensity: 0.72,
       roughness: 0.12,
       metalness: 0.2,
     });
@@ -91,6 +91,11 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
     });
     return map;
   }, [gltf.animations, mixer]);
+
+  useEffect(() => () => {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(gltf.scene);
+  }, [gltf.scene, mixer]);
 
   return (
     <group
@@ -301,20 +306,23 @@ export function JXIACharacter(props: JXIACharacterProps) {
 
   useEffect(() => {
     let active = true;
-    fetch(MODEL_URL, { method: "HEAD" })
+    const controller = new AbortController();
+    fetch(MODEL_URL, { method: "HEAD", signal: controller.signal })
       .then((res) => {
         if (!active) return;
-        const ok = res.ok && (res.headers.get("content-type") ?? "").includes("gltf");
-        setGlbAvailable(ok || res.ok);
+        const contentType = res.headers.get("content-type") ?? "";
+        const looksLikeModel = !contentType || /model\/gltf|application\/octet-stream|application\/gltf-buffer/i.test(contentType);
+        setGlbAvailable(res.ok && looksLikeModel);
       })
       .catch(() => {
-        if (active) setGlbAvailable(false);
+        if (active && !controller.signal.aborted) setGlbAvailable(false);
       })
       .finally(() => {
         if (active) setChecked(true);
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [setGlbAvailable]);
 
