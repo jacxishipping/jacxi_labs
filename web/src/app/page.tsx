@@ -1,5 +1,5 @@
-import { JXIAExperience } from "@/components/JXIAExperience";
+import { SpatialExperience } from "@/components/spatial/SpatialExperience";
 
 export default function HomePage() {
-  return <JXIAExperience />;
+  return <SpatialExperience />;
 }
