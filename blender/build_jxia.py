@@ -331,7 +331,7 @@ def build_character_meshes(mats, collection):
 
     # 2. Curved glossy black visor faceplate
     bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=32, ring_count=20, radius=0.295, location=(0.0, -0.105, 1.375)
+        segments=32, ring_count=20, radius=0.295, location=(0.0, -0.145, 1.375)
     )
     visor = bpy.context.active_object
     visor.name = "JXIA_Visor_Faceplate"
@@ -344,7 +344,7 @@ def build_character_meshes(mats, collection):
     # 3. Luminous violet eyes (independent meshes for tracking + shape keys)
     for side, label in [(-1, "L"), (1, "R")]:
         bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=24, ring_count=16, radius=0.056, location=(0.112 * side, -0.276, 1.385)
+            segments=24, ring_count=16, radius=0.056, location=(0.112 * side, -0.316, 1.385)
         )
         eye = bpy.context.active_object
         eye.name = f"JXIA_Eye_{label}"
@@ -357,7 +357,7 @@ def build_character_meshes(mats, collection):
 
         # Upper eyelid shell matching glossy visor material for clean blinks
         bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=20, ring_count=12, radius=0.062, location=(0.112 * side, -0.281, 1.430)
+            segments=20, ring_count=12, radius=0.062, location=(0.112 * side, -0.321, 1.430)
         )
         lid = bpy.context.active_object
         lid.name = f"JXIA_Eyelid_{label}"
@@ -569,10 +569,10 @@ def build_armature(collection):
         ("Neck", (0, 0, 1.01), (0, 0, 1.11), "Spine"),
         ("Head", (0, 0, 1.11), (0, 0, 1.66), "Neck"),
         ("Ring_CTRL", (0, 0.04, 1.38), (0, 0.04, 1.56), "Spine"),
-        ("Eye_L", (-0.112, -0.276, 1.385), (-0.112, -0.34, 1.385), "Head"),
-        ("Eye_R", (0.112, -0.276, 1.385), (0.112, -0.34, 1.385), "Head"),
-        ("Lid_L", (-0.112, -0.281, 1.430), (-0.112, -0.32, 1.430), "Head"),
-        ("Lid_R", (0.112, -0.281, 1.430), (0.112, -0.32, 1.430), "Head"),
+        ("Eye_L", (-0.112, -0.316, 1.385), (-0.112, -0.38, 1.385), "Head"),
+        ("Eye_R", (0.112, -0.316, 1.385), (0.112, -0.38, 1.385), "Head"),
+        ("Lid_L", (-0.112, -0.321, 1.430), (-0.112, -0.36, 1.430), "Head"),
+        ("Lid_R", (0.112, -0.321, 1.430), (0.112, -0.36, 1.430), "Head"),
         ("UpperArm_L", (-0.275, 0, 0.955), (-0.34, 0, 0.72), "Spine"),
         ("Forearm_L", (-0.34, 0, 0.72), (-0.365, -0.03, 0.48), "UpperArm_L"),
         ("Hand_L", (-0.365, -0.03, 0.48), (-0.365, -0.03, 0.36), "Forearm_L"),
