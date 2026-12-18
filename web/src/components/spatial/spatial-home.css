@@ -385,7 +385,7 @@
 .spatial-home .jx-observatory__greeting p { margin-top: 4px; color: var(--home-ink); font-size: 12px; line-height: 1.45; }
 
 @media (max-width: 760px) {
-  .spatial-home .jx-observatory__greeting { left: 20px; bottom: calc(205px + env(safe-area-inset-bottom)); max-width: min(300px, calc(100vw - 40px)); }
+  .spatial-home .jx-observatory__greeting { left: 20px; bottom: calc(205px + env(safe-area-inset-bottom)); max-width: min(220px, calc(100vw - 130px)); }
   .spatial-home .jx-observatory__greeting.is-traveling { top: 118px; bottom: auto; }
   .spatial-home .display-panel { right: 0; width: min(234px, calc(100vw - 36px)); }
 }
