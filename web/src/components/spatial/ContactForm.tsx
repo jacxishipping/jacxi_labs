@@ -1,8 +1,9 @@
 "use client";
 
-import type { FormEvent } from "react";
+import type { FocusEvent, FormEvent } from "react";
 import { useState } from "react";
 import { Copy, Mail, Send } from "lucide-react";
+import { useJXIAStore } from "@/store/jxiaStore";
 
 const CONTACT_EMAIL = "jacxishipping@gmail.com";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,16 @@ export function ContactForm() {
       setCopyMessage("Email address copied.");
     } catch {
       setCopyMessage("Copy is unavailable here. Select the email address or use the email link.");
+    }
+  }
+
+  function startListening() {
+    useJXIAStore.getState().transition("LISTENING", { message: "Listening. Tell me about the work." });
+  }
+
+  function stopListening(event: FocusEvent<HTMLFormElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+      useJXIAStore.getState().transition("IDLE", { force: true });
     }
   }
 
@@ -83,7 +94,7 @@ export function ContactForm() {
       <p className="contact-privacy" id="contact-privacy">
         Your mail app handles the message once it opens. Please leave out passwords, API keys, and other secrets.
       </p>
-      <form className="contact-form" onSubmit={composeEmail} aria-describedby="contact-privacy contact-form-feedback">
+      <form className="contact-form" onSubmit={composeEmail} onFocusCapture={startListening} onBlurCapture={stopListening} aria-describedby="contact-privacy contact-form-feedback">
         <div className="contact-fields">
           <label className="field"><span>Name</span><input name="name" autoComplete="name" placeholder="Your name" required value={values.name} onChange={(event) => update("name", event.target.value)} /></label>
           <label className="field"><span>Email</span><input name="email" type="email" autoComplete="email" placeholder="you@company.com" required value={values.email} onChange={(event) => update("email", event.target.value)} /></label>

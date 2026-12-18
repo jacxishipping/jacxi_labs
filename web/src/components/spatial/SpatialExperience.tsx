@@ -36,6 +36,31 @@ function hasWebGL() {
   }
 }
 
+type SaveDataNavigator = Navigator & { connection?: { saveData?: boolean } };
+
+function playChime() {
+  const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return;
+  try {
+    const context = new AudioContextClass();
+    const now = context.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = now + index * 0.09;
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.035, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.45);
+    });
+    window.setTimeout(() => void context.close(), 900);
+  } catch {}
+}
+
 export function SpatialExperience() {
   const [webgl, setWebgl] = useState(false);
   const [phase, setPhase] = useState<JourneyPhase>("idle");
@@ -48,6 +73,10 @@ export function SpatialExperience() {
   const [hintSlug, setHintSlug] = useState<string | null>(null);
   const [storyIndex, setStoryIndex] = useState(0);
   const [settledIndex, setSettledIndex] = useState(0);
+  const [tipsEnabled, setTipsEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [tourPlaying, setTourPlaying] = useState(false);
+  const [saveData, setSaveData] = useState(false);
   const storyProgress = useRef(0);
   const storyRef = useRef<HTMLElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
@@ -59,7 +88,22 @@ export function SpatialExperience() {
   const quietMode = reducedMotion || quietMotion;
   const jxiaState = useJXIAStore((state) => state.state);
   const jxiaGreeting = useJXIAStore((state) => state.greetingMessage);
-  const sayHello = useCallback(() => useJXIAStore.getState().transition("GREETING", { force: true }), []);
+  const sayHello = useCallback(() => {
+    let returning = false;
+    try {
+      returning = window.localStorage.getItem("jx.visited") === "1";
+      window.localStorage.setItem("jx.visited", "1");
+    } catch {}
+    const hour = new Date().getHours();
+    const part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+    useJXIAStore.getState().transition("GREETING", {
+      force: true,
+      message: returning
+        ? `Good ${part}. I'm JXIA. Explore the six thresholds whenever you're ready.`
+        : "Welcome to the observatory. I'm JXIA, your guide to the six thresholds.",
+    });
+    if (soundEnabled) playChime();
+  }, [soundEnabled]);
 
   const changeTextFirst = useCallback((value: boolean) => {
     setTextFirst(value);
@@ -74,6 +118,14 @@ export function SpatialExperience() {
     document.documentElement.dataset.theme = value;
     try { window.localStorage.setItem("jx.theme", value); } catch {}
   }, []);
+  const changeTips = useCallback((value: boolean) => {
+    setTipsEnabled(value);
+    try { window.localStorage.setItem("jx.tips", value ? "1" : "0"); } catch {}
+  }, []);
+  const changeSound = useCallback((value: boolean) => {
+    setSoundEnabled(value);
+    try { window.localStorage.setItem("jx.sound", value ? "1" : "0"); } catch {}
+  }, []);
 
   useEffect(() => {
     try {
@@ -83,16 +135,44 @@ export function SpatialExperience() {
         setTheme("dark");
         document.documentElement.dataset.theme = "dark";
       }
+      if (window.localStorage.getItem("jx.tips") === "0") setTipsEnabled(false);
+      if (window.localStorage.getItem("jx.sound") === "1") setSoundEnabled(true);
     } catch {}
   }, []);
 
   useEffect(() => {
     setWebgl(hasWebGL());
+    const connection = (navigator as SaveDataNavigator).connection;
+    setSaveData(Boolean(connection?.saveData));
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updateMotion = () => setReducedMotion(motion.matches);
     updateMotion();
     motion.addEventListener?.("change", updateMotion);
     return () => motion.removeEventListener?.("change", updateMotion);
+  }, []);
+
+  // Rest after a minute of inactivity; any pointer or key activity wakes the mascot.
+  useEffect(() => {
+    let lastActivity = Date.now();
+    const touch = () => {
+      lastActivity = Date.now();
+      const store = useJXIAStore.getState();
+      if (store.state === "SLEEPING") store.transition("IDLE", { force: true });
+    };
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivity < 60000) return;
+      const store = useJXIAStore.getState();
+      if (store.state === "IDLE") store.transition("SLEEPING", { force: true });
+    }, 5000);
+    window.addEventListener("pointermove", touch, { passive: true });
+    window.addEventListener("keydown", touch);
+    window.addEventListener("click", touch);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointermove", touch);
+      window.removeEventListener("keydown", touch);
+      window.removeEventListener("click", touch);
+    };
   }, []);
 
   useEffect(() => {
@@ -184,6 +264,46 @@ export function SpatialExperience() {
     return () => window.clearTimeout(timer);
   }, [storyIndex]);
 
+  // The guide points toward the threshold currently in view, without fighting user-triggered states.
+  useEffect(() => {
+    if (!tipsEnabled || destinationOpen || textFirst || reducedMotion) return;
+    if (storyProgress.current < 0.15 || storyProgress.current > 0.95) return;
+    const store = useJXIAStore.getState();
+    if (store.state !== "IDLE") return;
+    store.transition("POINTING", {
+      pointDirection: settledIndex < 3 ? "left" : "right",
+      message: destinations[settledIndex].hint,
+    });
+  }, [settledIndex, destinationOpen, textFirst, reducedMotion, tipsEnabled]);
+
+  useEffect(() => {
+    if (!tourPlaying) return;
+    if (reducedMotion || textFirst || destinationOpen) { setTourPlaying(false); return; }
+    const timer = window.setInterval(() => {
+      goToChapter((storyIndex + 1) % destinations.length);
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [tourPlaying, storyIndex, goToChapter, reducedMotion, textFirst, destinationOpen]);
+
+  // The release ledger gets its own explaining pose when it comes into view.
+  useEffect(() => {
+    if (destinationOpen) return;
+    const section = document.querySelector('[data-section="release-ledger"]');
+    if (!section || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const store = useJXIAStore.getState();
+        if (entry.isIntersecting) {
+          store.transition("EXPLAINING", { message: "These records keep release and readiness separate." });
+        } else if (store.state === "EXPLAINING") {
+          store.transition("IDLE", { force: true });
+        }
+      });
+    }, { threshold: 0.35 });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [destinationOpen]);
+
   const begin = useCallback((slug: string, syncPath = true, openerId?: string) => {
     if (phase !== "idle" || destinationOpen) return;
     selectedRef.current = slug;
@@ -192,6 +312,10 @@ export function SpatialExperience() {
     setDestinationOpen(false);
     const goImmediately = !webgl || reducedMotion || quietMotion || textFirst;
     setPhase(goImmediately ? "arrived" : "forward");
+    useJXIAStore.getState().transition(goImmediately ? "IDLE" : "THINKING", {
+      force: true,
+      message: goImmediately ? undefined : `Opening ${getDestination(slug)?.label ?? slug}.`,
+    });
     if (goImmediately) {
       window.setTimeout(() => {
         setDestinationOpen(true);
@@ -216,6 +340,7 @@ export function SpatialExperience() {
     if (finishedPhase === "forward") {
       setPhase("arrived");
       setDestinationOpen(true);
+      useJXIAStore.getState().transition("IDLE", { force: true });
       const slug = selectedRef.current;
       if (slug && window.location.pathname !== `/${slug}`) {
         window.history.pushState({ spatialIndex: true }, "", `/${slug}`);
@@ -227,6 +352,7 @@ export function SpatialExperience() {
       selectedRef.current = null;
       setPhase("idle");
       setDestinationOpen(false);
+      useJXIAStore.getState().transition("IDLE", { force: true });
       if (window.location.pathname !== "/") window.history.replaceState({ spatialIndex: true }, "", "/");
     }
   }, []);
@@ -294,9 +420,13 @@ export function SpatialExperience() {
             quietMotion={quietMotion}
             reducedMotion={reducedMotion}
             theme={theme}
+            tipsEnabled={tipsEnabled}
+            soundEnabled={soundEnabled}
             onTextFirst={changeTextFirst}
             onQuietMotion={changeQuietMotion}
             onTheme={changeTheme}
+            onTips={changeTips}
+            onSound={changeSound}
           />
         </div>
       </header>
@@ -306,10 +436,10 @@ export function SpatialExperience() {
           <div className="jx-observatory__floorprint" aria-hidden="true"><span /><span /><span /></div>
           <div className="scene-fallback" aria-hidden="true">
             <div className="fallback-horizon" />
-            {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`} />)}
+            {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`}><span>{item.index}</span></div>)}
             <div className="fallback-spine" />
           </div>
-          {webgl && !textFirst && (
+          {webgl && !textFirst && !saveData && (
             <div className="spatial-canvas jx-observatory__canvas" aria-hidden="true">
               <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} theme={theme} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} />
             </div>
@@ -348,6 +478,11 @@ export function SpatialExperience() {
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{`Destination in view: ${destinations[settledIndex].label}`}</span>
 
           <nav className="jx-observatory__index" aria-label="Threshold index">
+            <div className="jx-observatory__index-head">
+              <button type="button" className="jx-observatory__tour" aria-pressed={tourPlaying} disabled={reducedMotion} onClick={() => setTourPlaying((value) => !value)} title={reducedMotion ? "Reduced motion is enabled in your device settings." : "Advance through the six thresholds automatically."}>
+                {tourPlaying ? "Pause tour" : "Play tour"}
+              </button>
+            </div>
             <div className="jx-observatory__index-track" aria-hidden="true"><span ref={pathRef} /></div>
             <div className="jx-observatory__index-steps">
               {destinations.map((item, index) => (
@@ -365,7 +500,7 @@ export function SpatialExperience() {
             </div>
           </nav>
 
-          {jxiaState === "GREETING" && (
+          {(jxiaState === "GREETING" || jxiaState === "POINTING") && tipsEnabled && (
             <div className="jx-observatory__greeting" role="status" aria-live="polite" aria-atomic="true">
               <span>JXIA</span>
               <p>{jxiaGreeting}</p>
@@ -433,6 +568,7 @@ export function SpatialExperience() {
       </div>
 
       {destinationOpen && activeDestination && <DestinationInterface destination={activeDestination} onReturn={returnToAtrium} />}
+      {(phase === "forward" || phase === "reverse") && <div className="threshold-vignette" aria-hidden="true" />}
       {(phase === "forward" || phase === "reverse") && <div className="travel-indicator" aria-live="polite"><span className="travel-indicator-line" />{phase === "forward" ? "CROSSING THRESHOLD" : "RETURNING TO BUILDING"}</div>}
     </main>
   );

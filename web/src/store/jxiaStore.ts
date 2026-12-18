@@ -88,6 +88,7 @@ export const JXIA_STATE_META: Record<JXIAState, StateMeta> = {
     expression: "Curious",
     priority: 3,
     message: "Look over here—this section drives live gestures.",
+    durationMs: 2600,
   },
   HAPPY: {
     clip: "happy_bounce",

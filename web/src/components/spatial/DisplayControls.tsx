@@ -64,9 +64,13 @@ type Props = {
   quietMotion: boolean;
   reducedMotion: boolean;
   theme: ThemeChoice;
+  tipsEnabled: boolean;
+  soundEnabled: boolean;
   onTextFirst: (value: boolean) => void;
   onQuietMotion: (value: boolean) => void;
   onTheme: (value: ThemeChoice) => void;
+  onTips: (value: boolean) => void;
+  onSound: (value: boolean) => void;
 };
 
 export function DisplayControls({
@@ -74,9 +78,13 @@ export function DisplayControls({
   quietMotion,
   reducedMotion,
   theme,
+  tipsEnabled,
+  soundEnabled,
   onTextFirst,
   onQuietMotion,
   onTheme,
+  onTips,
+  onSound,
 }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useDismissable(open, setOpen);
@@ -112,6 +120,14 @@ export function DisplayControls({
           <button type="button" className="display-option" aria-pressed={theme === "dark"} onClick={() => onTheme(theme === "dark" ? "light" : "dark")}>
             <span>Nocturne theme</span>
             <span className="display-state">{theme === "dark" ? "On" : "Off"}</span>
+          </button>
+          <button type="button" className="display-option" aria-pressed={tipsEnabled} onClick={() => onTips(!tipsEnabled)}>
+            <span>JXIA tips</span>
+            <span className="display-state">{tipsEnabled ? "On" : "Off"}</span>
+          </button>
+          <button type="button" className="display-option" aria-pressed={soundEnabled} onClick={() => onSound(!soundEnabled)}>
+            <span>Sound</span>
+            <span className="display-state">{soundEnabled ? "On" : "Off"}</span>
           </button>
         </div>
       )}

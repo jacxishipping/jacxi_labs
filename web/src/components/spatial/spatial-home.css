@@ -462,3 +462,12 @@
 .spatial-home .destination-menu-link svg { margin-left: auto; color: var(--home-muted); }
 .spatial-home .destination-menu-link:hover { background: var(--home-soft-line); color: var(--home-accent); }
 [data-theme="dark"] .spatial-home .fallback-portal { background: linear-gradient(180deg, rgba(167, 161, 255, .14), rgba(167, 161, 255, 0)); }
+
+/* Tour control, labelled fallback portals, and threshold entry vignette. */
+.spatial-home .jx-observatory__index-head { position: absolute; right: 0; bottom: 100%; display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.spatial-home .jx-observatory__tour { min-height: 30px; padding: 0 9px; border: 1px solid var(--home-line); background: transparent; color: var(--home-ink); font: 9px/1 "Courier New", ui-monospace, monospace; letter-spacing: .06em; cursor: pointer; }
+.spatial-home .jx-observatory__tour:hover:not(:disabled), .spatial-home .jx-observatory__tour[aria-pressed="true"] { border-color: var(--home-accent); color: var(--home-accent); }
+.spatial-home .jx-observatory__tour:disabled { opacity: .55; cursor: default; }
+.spatial-home .fallback-portal span { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); color: var(--home-muted); font: 9px/1 "Courier New", ui-monospace, monospace; letter-spacing: .08em; }
+.threshold-vignette { position: absolute; z-index: 3; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 38%, rgba(20, 20, 26, .28) 100%); animation: threshold-vignette-in .5s ease-out both; }
+@keyframes threshold-vignette-in { from { opacity: 0; } to { opacity: 1; } }

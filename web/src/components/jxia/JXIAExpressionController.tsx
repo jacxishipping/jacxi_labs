@@ -53,6 +53,11 @@ export function JXIAExpressionController({
 
   const smoothState = useRef<ExpressionProfile>({ ...EXPRESSION_PROFILES.Neutral });
   const smoothLook = useRef({ x: 0, y: 0 });
+  const saccade = useRef({ x: 0, y: 0, next: 2.2 });
+  const baseNodes = useRef(new WeakMap<THREE.Object3D, { quaternion: THREE.Quaternion; scale: THREE.Vector3 }>());
+  const morphCache = useRef<{ root: THREE.Object3D | null; meshes: THREE.Mesh[] }>({ root: null, meshes: [] });
+  const scratchEuler = useRef(new THREE.Euler());
+  const scratchQuaternion = useRef(new THREE.Quaternion());
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -90,10 +95,24 @@ export function JXIAExpressionController({
       }
     }
 
+    // Small idle saccades keep the gaze alive when the pointer is still.
+    if (state === "IDLE" && !reducedMotion) {
+      saccade.current.next -= dt;
+      if (saccade.current.next <= 0) {
+        saccade.current.x = (Math.random() - 0.5) * 0.8;
+        saccade.current.y = (Math.random() - 0.5) * 0.5;
+        saccade.current.next = 2.2 + Math.random() * 3.4;
+      }
+    } else {
+      saccade.current.x *= 1 - damp;
+      saccade.current.y *= 1 - damp;
+    }
+
     // Smooth eye tracking clamped to natural angular bounds
     const lookGain = compact ? 0.022 : 0.036;
-    const targetLookX = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * lookGain;
-    const targetLookY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.y, -1, 1) * (lookGain * 0.65);
+    const idleLook = state === "IDLE" && !reducedMotion;
+    const targetLookX = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * lookGain + (idleLook ? saccade.current.x * lookGain : 0);
+    const targetLookY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.y, -1, 1) * (lookGain * 0.65) + (idleLook ? saccade.current.y * lookGain * 0.65 : 0);
     smoothLook.current.x += (targetLookX - smoothLook.current.x) * damp;
     smoothLook.current.y += (targetLookY - smoothLook.current.y) * damp;
 
@@ -118,21 +137,49 @@ export function JXIAExpressionController({
       }
     };
 
-    applyEye(refs.eyeL.current, refs.lidL.current, -1);
-    applyEye(refs.eyeR.current, refs.lidR.current, 1);
+    const glbRoot = refs.gltfRoot?.current;
+    if (glbRoot) {
+      // Drive the GLB eyelid and eye bones instead of the procedural meshes.
+      const blink = Math.max(0.08, blinkScale);
+      const offsetNode = (node: THREE.Object3D | null, yaw?: number, pitch?: number, lidBlink?: number) => {
+        if (!node) return;
+        let base = baseNodes.current.get(node);
+        if (!base) {
+          base = { quaternion: node.quaternion.clone(), scale: node.scale.clone() };
+          baseNodes.current.set(node, base);
+        }
+        if (lidBlink !== undefined) node.scale.set(base.scale.x, base.scale.y * lidBlink, base.scale.z);
+        if (yaw !== undefined && pitch !== undefined) {
+          scratchEuler.current.set(pitch, yaw, 0, "XYZ");
+          scratchQuaternion.current.setFromEuler(scratchEuler.current);
+          node.quaternion.copy(base.quaternion).multiply(scratchQuaternion.current);
+        }
+      };
+      offsetNode(refs.lidL.current, undefined, undefined, blink);
+      offsetNode(refs.lidR.current, undefined, undefined, blink);
+      offsetNode(refs.eyeL.current, smoothLook.current.x * 2.6, -smoothLook.current.y * 2.6);
+      offsetNode(refs.eyeR.current, smoothLook.current.x * 2.6, -smoothLook.current.y * 2.6);
+    } else {
+      applyEye(refs.eyeL.current, refs.lidL.current, -1);
+      applyEye(refs.eyeR.current, refs.lidR.current, 1);
+    }
 
-    // Sync GLB morph targets if a GLB model is active
-    const gltfObj = refs.gltfRoot?.current;
-    if (gltfObj) {
-      gltfObj.traverse((node) => {
-        const mesh = node as THREE.Mesh;
-        if (!mesh.isMesh || !mesh.morphTargetDictionary || !mesh.morphTargetInfluences) return;
-        Object.entries(mesh.morphTargetDictionary).forEach(([key, idx]) => {
-          const targetWeight = key === expression ? 1 : 0;
-          mesh.morphTargetInfluences![idx] +=
-            (targetWeight - mesh.morphTargetInfluences![idx]) * damp;
+    // Sync GLB morph targets, caching the morph meshes instead of traversing every frame.
+    if (glbRoot) {
+      if (morphCache.current.root !== glbRoot) {
+        const meshes: THREE.Mesh[] = [];
+        glbRoot.traverse((node) => {
+          const mesh = node as THREE.Mesh;
+          if (mesh.isMesh && mesh.morphTargetDictionary && mesh.morphTargetInfluences) meshes.push(mesh);
         });
-      });
+        morphCache.current = { root: glbRoot, meshes };
+      }
+      for (const mesh of morphCache.current.meshes) {
+        for (const [key, idx] of Object.entries(mesh.morphTargetDictionary!)) {
+          const influence = mesh.morphTargetInfluences!;
+          influence[idx] += ((key === expression ? 1 : 0) - influence[idx]) * damp;
+        }
+      }
     }
   });
 

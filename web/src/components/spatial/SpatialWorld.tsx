@@ -164,6 +164,7 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
 function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMotion }: { index: number; x: number; z: number; mobile: boolean; dark: boolean; onSelect: (slug: string) => void; disabled: boolean; selected: boolean; quietMotion: boolean }) {
   const [hovered, setHovered] = useState(false);
   const groupRef = useRef<THREE.Group>(null);
+  const ribsRef = useRef<THREE.InstancedMesh>(null);
   const destination = destinations[index];
   const highlighted = hovered || selected;
   const roomDepth = mobile ? 2.92 : 5.62;
@@ -189,6 +190,38 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
     document.body.style.cursor = "default";
   };
   const frameMaterial = <meshStandardMaterial color={frameColor} emissive={highlighted ? "#625bd5" : "#24232b"} emissiveIntensity={selected ? 0.14 : hovered ? 0.08 : 0.006} roughness={0.58} metalness={0.12} />;
+
+  const numberTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 128;
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.clearRect(0, 0, 256, 128);
+      context.fillStyle = dark ? "#a7a1ff" : "#514bb8";
+      context.font = "600 64px Courier New, monospace";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(String(index + 1).padStart(2, "0"), 128, 68);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }, [index, dark]);
+
+  useEffect(() => () => numberTexture.dispose(), [numberTexture]);
+
+  const ribCount = mobile ? 3 : 5;
+  useEffect(() => {
+    if (!ribsRef.current) return;
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < ribCount; i += 1) {
+      const ribZ = -0.56 - i * ((roomDepth - 1.1) / Math.max(1, ribCount - 1));
+      matrix.setPosition(0, roomHeight - 0.12, ribZ);
+      ribsRef.current.setMatrixAt(i, matrix);
+    }
+    ribsRef.current.instanceMatrix.needsUpdate = true;
+  }, [ribCount, roomDepth, roomHeight]);
 
   useFrame((_, rawDelta) => {
     if (!groupRef.current) return;
@@ -218,10 +251,10 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
       {!mobile && <mesh position={[0, roomHeight * 0.52, backZ + 0.075]}>
         <boxGeometry args={[1.92, roomHeight * 0.67, 0.025]} /><meshStandardMaterial color={dark ? "#2c2d36" : "#e9e6de"} roughness={0.64} />
       </mesh>}
-      {Array.from({ length: mobile ? 3 : 5 }, (_, i) => {
-        const ribZ = -0.56 - i * ((roomDepth - 1.1) / Math.max(1, (mobile ? 2 : 4)));
-        return <mesh key={`ceiling-rib-${i}`} position={[0, roomHeight - 0.12, ribZ]} castShadow><boxGeometry args={[2.38, 0.1, 0.1]} /><meshStandardMaterial color={dark ? "#3a3b45" : "#c9c5bc"} roughness={0.6} metalness={0.06} /></mesh>;
-      })}
+      <instancedMesh ref={ribsRef} args={[undefined, undefined, ribCount]} castShadow>
+        <boxGeometry args={[2.38, 0.1, 0.1]} />
+        <meshStandardMaterial color={dark ? "#3a3b45" : "#c9c5bc"} roughness={0.6} metalness={0.06} />
+      </instancedMesh>
       {!mobile && [-1.04, 1.04].map((xSide) => (
         <group key={`wall-molding-${xSide}`}>
           {[0.27, roomHeight - 0.3].map((y) => <mesh key={`molding-${xSide}-${y}`} position={[xSide, y, roomCenterZ]}><boxGeometry args={[0.018, 0.045, roomDepth - 0.3]} /><meshStandardMaterial color={dark ? "#41424c" : "#bdb8af"} roughness={0.55} /></mesh>)}
@@ -253,6 +286,10 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
       <mesh position={[0, 3.51, 0.35]}><boxGeometry args={[1.54, 0.022, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.82 : hovered ? 0.5 : 0.22} /></mesh>
       <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color={dark ? "#33343d" : "#aaa69e"} roughness={0.68} metalness={0.08} /></mesh>
       <mesh position={[0, 0.18, 0.93]}><boxGeometry args={[0.72, 0.018, 0.018]} /><meshBasicMaterial color={highlighted ? "#625bd5" : "#77747d"} /></mesh>
+      <mesh position={[0, 4.12, 0.06]}>
+        <planeGeometry args={[0.62, 0.31]} />
+        <meshBasicMaterial map={numberTexture} transparent toneMapped={false} depthWrite={false} />
+      </mesh>
       {highlighted && <pointLight position={[0, 2.1, 0.9]} color="#746ee2" intensity={selected ? 0.48 : 0.22} distance={3.2} decay={2} />}
     </group>
   );
@@ -278,6 +315,39 @@ function Canopy({ mobile, dark, storyProgress }: { mobile: boolean; dark: boolea
         </mesh>
       ))}
     </group>
+  );
+}
+
+function LightDrift({ base, quietMotion }: { base: number; quietMotion: boolean }) {
+  const lightRef = useRef<THREE.SpotLight>(null);
+  useFrame((state) => {
+    if (!lightRef.current) return;
+    lightRef.current.intensity = quietMotion ? base : base + Math.sin(state.clock.elapsedTime * 0.35) * base * 0.08;
+  });
+  return <spotLight ref={lightRef} position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={base} distance={22} color="#b7b0ff" />;
+}
+
+function Motes({ quietMotion }: { quietMotion: boolean }) {
+  const pointsRef = useRef<THREE.Points>(null);
+  const positions = useMemo(() => {
+    const values = new Float32Array(180);
+    for (let i = 0; i < values.length; i += 3) {
+      values[i] = (Math.random() - 0.5) * 18;
+      values[i + 1] = Math.random() * 6 + 0.4;
+      values[i + 2] = (Math.random() - 0.5) * 12 - 3;
+    }
+    return values;
+  }, []);
+  useFrame((state, delta) => {
+    if (!pointsRef.current || quietMotion) return;
+    pointsRef.current.rotation.y += delta * 0.012;
+    pointsRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.18) * 0.12;
+  });
+  return (
+    <points ref={pointsRef}>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
+      <pointsMaterial color="#8a84e8" size={0.045} sizeAttenuation transparent opacity={0.4} depthWrite={false} />
+    </points>
   );
 }
 
@@ -335,7 +405,7 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
       <ambientLight intensity={dark ? 0.42 : 0.82} />
       <hemisphereLight args={["#ffffff", dark ? "#33343d" : "#b6b0a4", dark ? 0.55 : 1.05]} />
       <directionalLight position={[-5, 9, 7]} intensity={dark ? 0.8 : 1.65} color={dark ? "#cfd2ff" : "#fff9ed"} />
-      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={dark ? 7 : 9} distance={22} color="#b7b0ff" />
+      <LightDrift base={dark ? 7 : 9} quietMotion={quietMotion} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]} receiveShadow>
         <planeGeometry args={[34, 34]} />
         <meshStandardMaterial color={dark ? "#1a1b22" : "#e8e6df"} roughness={0.82} metalness={0.06} />
@@ -353,6 +423,7 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
       ))}
       {/* The canopy rises once with the visitor's scroll to reveal the connected thresholds. */}
       <Canopy mobile={mobile} dark={dark} storyProgress={storyProgress} />
+      <Motes quietMotion={quietMotion} />
       <mesh position={[0, 2.8, mobile ? -16.7 : -8.3]} receiveShadow>
         <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color={dark ? "#1c1d25" : "#e0ddd5"} roughness={0.78} metalness={0.06} />
       </mesh>
@@ -394,6 +465,12 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
           </Suspense>
         </group>
       )}
+      {mobile && !destinationSlug && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -2.3]}>
+          <circleGeometry args={[0.55, 32]} />
+          <meshBasicMaterial color="#2b2a33" transparent opacity={0.14} depthWrite={false} />
+        </mesh>
+      )}
       {destinations.map((destination, index) => (
         <Room key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} mobile={mobile} dark={dark} onSelect={onSelect} disabled={phase !== "idle"} selected={destinationSlug === destination.slug} quietMotion={quietMotion} />
       ))}
@@ -419,6 +496,8 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
   const endPosition = useRef(new THREE.Vector3());
   const startLook = useRef(new THREE.Vector3());
   const endLook = useRef(new THREE.Vector3());
+  const smoothPosition = useRef(new THREE.Vector3(...startPose.position));
+  const smoothLook = useRef(new THREE.Vector3(...startPose.look));
   const lastScrollPosition = useRef(new THREE.Vector3(...startPose.position));
   const lastScrollLook = useRef(new THREE.Vector3(...startPose.look));
   const targetPosition = useRef(new THREE.Vector3(...startPose.position));
@@ -444,7 +523,7 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
     } else {
       const index = destinations.findIndex((item) => item.slug === destinationSlug);
       const [x, z] = mobile ? mobilePortals[Math.max(0, index)] : [portalX[Math.max(0, index)], portalZ];
-      endPosition.current.set(x, 1.85, mobile ? z + 2.45 : 1.25);
+      endPosition.current.set(x, 1.85, mobile ? z + 1.95 : 0.75);
       endLook.current.set(x, mobile ? 1.62 : 1.72, mobile ? z - 1.72 : -7.2);
     }
   }, [camera, destinationSlug, mobile, phase, startPose]);
@@ -454,6 +533,8 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
       priorPhase.current = "idle";
       camera.position.copy(lastScrollPosition.current);
       camera.lookAt(lastScrollLook.current);
+      smoothPosition.current.copy(lastScrollPosition.current);
+      smoothLook.current.copy(lastScrollLook.current);
     }
   }, [camera, phase, quietMotion]);
 
@@ -509,9 +590,35 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
       );
       lastScrollPosition.current.copy(targetPosition.current);
       lastScrollLook.current.copy(targetLook.current);
-      camera.position.copy(targetPosition.current);
-      camera.lookAt(targetLook.current);
+      const settle = 1 - Math.exp(-7 * delta);
+      smoothPosition.current.lerp(targetPosition.current, settle);
+      smoothLook.current.lerp(targetLook.current, settle);
+      camera.position.copy(smoothPosition.current);
+      camera.lookAt(smoothLook.current);
     }
+  });
+  return null;
+}
+
+function AdaptiveQuality({ max, min = 1 }: { max: number; min?: number }) {
+  const gl = useThree((state) => state.gl);
+  const frames = useRef(0);
+  const elapsed = useRef(0);
+  const dpr = useRef(max);
+  useFrame((_, delta) => {
+    frames.current += 1;
+    elapsed.current += delta;
+    if (elapsed.current < 2) return;
+    const fps = frames.current / elapsed.current;
+    if (fps < 40 && dpr.current > min) {
+      dpr.current = Math.max(min, dpr.current - 0.25);
+      gl.setPixelRatio(dpr.current);
+    } else if (fps > 55 && dpr.current < max) {
+      dpr.current = Math.min(max, dpr.current + 0.25);
+      gl.setPixelRatio(dpr.current);
+    }
+    frames.current = 0;
+    elapsed.current = 0;
   });
   return null;
 }
@@ -579,6 +686,7 @@ export function SpatialWorld(props: Props) {
       }}
     >
       <Architecture {...props} />
+      <AdaptiveQuality max={compact ? 1.2 : 1.5} />
     </Canvas>
   );
 }

@@ -93,6 +93,13 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
     return map;
   }, [gltf.animations, mixer]);
 
+  useEffect(() => {
+    eyeLRef.current = gltf.scene.getObjectByName("Eye_L") ?? null;
+    eyeRRef.current = gltf.scene.getObjectByName("Eye_R") ?? null;
+    lidLRef.current = gltf.scene.getObjectByName("Lid_L") ?? null;
+    lidRRef.current = gltf.scene.getObjectByName("Lid_R") ?? null;
+  }, [gltf.scene]);
+
   useEffect(() => () => {
     mixer.stopAllAction();
     mixer.uncacheRoot(gltf.scene);

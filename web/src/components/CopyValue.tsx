@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useJXIAStore } from "@/store/jxiaStore";
 
 export function CopyValue({ value, label, compact = false }: { value: string; label: string; compact?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -10,6 +11,7 @@ export function CopyValue({ value, label, compact = false }: { value: string; la
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      useJXIAStore.getState().transition("HAPPY", { force: true, message: "Copied to clipboard." });
       window.setTimeout(() => setCopied(false), 1600);
     } catch {}
   }

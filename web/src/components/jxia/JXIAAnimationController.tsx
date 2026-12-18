@@ -74,7 +74,8 @@ export function JXIAAnimationController({
     if (mixer) {
       // Remove the prior additive offset first: a held mixer pose may not rewrite its quaternion every frame.
       if (glbHead) glbHead.quaternion.multiply(inverseGazeRef.current.copy(gazeOffsetRef.current).invert());
-      mixer.update(reducedMotion ? dt * 0.15 : dt);
+      // Reduced motion keeps a near-static pose instead of continuing full ambient animation.
+      mixer.update(reducedMotion ? dt * 0.05 : dt);
       if (glbHead) {
         const targetX = reducedMotion || state === "SLEEPING" ? 0 : -THREE.MathUtils.clamp(pointer.y, -1, 1) * 0.12;
         const targetY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * (compact ? 0.12 : 0.22);
