@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 function isText(value: unknown): value is string {
   return typeof value === "string";
+}
+
+export async function GET() {
+  const deliveryConfigured = Boolean(
+    process.env.RESEND_API_KEY &&
+    process.env.CONTACT_FROM_EMAIL &&
+    process.env.CONTACT_TO_EMAIL
+  );
+  return NextResponse.json({ deliveryConfigured }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
