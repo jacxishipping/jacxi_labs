@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { Component, useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { destinations, getDestination } from "@/data/destinations";
 import { DestinationInterface } from "@/components/spatial/DestinationInterface";
@@ -19,6 +19,8 @@ type SceneProps = {
   storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
+  onReady: () => void;
+  onFailure: () => void;
 };
 const SpatialWorld = dynamic<SceneProps>(
   () => import("@/components/spatial/SpatialWorld").then((module) => module.SpatialWorld),
@@ -26,6 +28,13 @@ const SpatialWorld = dynamic<SceneProps>(
 );
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+
+class SceneBoundary extends Component<{ children: ReactNode; onFailure: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFailure(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 function hasWebGL() {
   try {
@@ -62,7 +71,10 @@ function playChime() {
 }
 
 export function SpatialExperience() {
-  const [webgl, setWebgl] = useState(false);
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [sceneState, setSceneState] = useState<"loading" | "slow" | "ready" | "failed">("loading");
+  const [sceneAttempt, setSceneAttempt] = useState(0);
+  const [traveling, setTraveling] = useState(false);
   const [phase, setPhase] = useState<JourneyPhase>("idle");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [destinationOpen, setDestinationOpen] = useState(false);
@@ -86,6 +98,9 @@ export function SpatialExperience() {
   const lastOpeningId = useRef<string | null>(null);
   const previousDestinationOpen = useRef(false);
   const quietMode = reducedMotion || quietMotion;
+  const sceneAvailable = Boolean(webgl && !textFirst && !saveData && sceneState === "ready");
+  const sceneReady = useCallback(() => setSceneState("ready"), []);
+  const sceneFailed = useCallback(() => setSceneState("failed"), []);
   const jxiaState = useJXIAStore((state) => state.state);
   const jxiaGreeting = useJXIAStore((state) => state.greetingMessage);
   const sayHello = useCallback(() => {
@@ -107,6 +122,10 @@ export function SpatialExperience() {
 
   const changeTextFirst = useCallback((value: boolean) => {
     setTextFirst(value);
+    if (!value) {
+      setSceneState("loading");
+      setSceneAttempt((attempt) => attempt + 1);
+    }
     try { window.localStorage.setItem("jx.simpleView", value ? "1" : "0"); } catch {}
   }, []);
   const changeQuietMotion = useCallback((value: boolean) => {
@@ -150,6 +169,12 @@ export function SpatialExperience() {
     motion.addEventListener?.("change", updateMotion);
     return () => motion.removeEventListener?.("change", updateMotion);
   }, []);
+
+  useEffect(() => {
+    if (!webgl || textFirst || saveData || sceneState !== "loading") return;
+    const timer = window.setTimeout(() => setSceneState((state) => state === "loading" ? "slow" : state), 6000);
+    return () => window.clearTimeout(timer);
+  }, [webgl, textFirst, saveData, sceneState, sceneAttempt]);
 
   // Rest after a minute of inactivity; any pointer or key activity wakes the mascot.
   useEffect(() => {
@@ -214,6 +239,7 @@ export function SpatialExperience() {
 
       const entry = clamp01((progress - 0.035) / 0.14);
       const chapter = clamp01((progress - 0.105) / 0.13);
+      setTraveling(progress > 0.12 && !textFirst);
       const intro = introRef.current;
       const chapterPanel = chapterRef.current;
       if (intro) {
@@ -256,8 +282,8 @@ export function SpatialExperience() {
     if (!stage) return;
     const travel = Math.max(1, stage.offsetHeight - window.innerHeight);
     const progress = 0.12 + ((index + 0.5) / destinations.length) * 0.77;
-    window.scrollTo({ top: stage.offsetTop + progress * travel, behavior: reducedMotion ? "auto" : "smooth" });
-  }, [reducedMotion]);
+    window.scrollTo({ top: stage.offsetTop + progress * travel, behavior: quietMode ? "auto" : "smooth" });
+  }, [quietMode]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSettledIndex(storyIndex), 700);
@@ -278,12 +304,12 @@ export function SpatialExperience() {
 
   useEffect(() => {
     if (!tourPlaying) return;
-    if (reducedMotion || textFirst || destinationOpen) { setTourPlaying(false); return; }
+    if (quietMode || textFirst || destinationOpen) { setTourPlaying(false); return; }
     const timer = window.setInterval(() => {
       goToChapter((storyIndex + 1) % destinations.length);
     }, 5200);
     return () => window.clearInterval(timer);
-  }, [tourPlaying, storyIndex, goToChapter, reducedMotion, textFirst, destinationOpen]);
+  }, [tourPlaying, storyIndex, goToChapter, quietMode, textFirst, destinationOpen]);
 
   // The release ledger gets its own explaining pose when it comes into view.
   useEffect(() => {
@@ -310,7 +336,7 @@ export function SpatialExperience() {
     lastOpeningId.current = openerId ?? `destination-link-${slug}`;
     setSelectedSlug(slug);
     setDestinationOpen(false);
-    const goImmediately = !webgl || reducedMotion || quietMotion || textFirst;
+    const goImmediately = !sceneAvailable || reducedMotion || quietMotion || textFirst;
     setPhase(goImmediately ? "arrived" : "forward");
     useJXIAStore.getState().transition(goImmediately ? "IDLE" : "THINKING", {
       force: true,
@@ -322,19 +348,19 @@ export function SpatialExperience() {
         if (syncPath) window.history.pushState({ spatialIndex: true }, "", `/${slug}`);
       }, 0);
     }
-  }, [destinationOpen, phase, quietMotion, reducedMotion, textFirst, webgl]);
+  }, [destinationOpen, phase, quietMotion, reducedMotion, textFirst, sceneAvailable]);
 
   const returnToAtrium = useCallback(() => {
     if (!destinationOpen && phase !== "forward") return;
     setDestinationOpen(false);
     if (window.location.pathname !== "/") window.history.back();
-    const returnImmediately = !webgl || reducedMotion || quietMotion || textFirst;
+    const returnImmediately = !sceneAvailable || reducedMotion || quietMotion || textFirst;
     setPhase(returnImmediately ? "idle" : "reverse");
     if (returnImmediately) {
       setSelectedSlug(null);
       selectedRef.current = null;
     }
-  }, [destinationOpen, phase, quietMotion, reducedMotion, textFirst, webgl]);
+  }, [destinationOpen, phase, quietMotion, reducedMotion, textFirst, sceneAvailable]);
 
   const onArrive = useCallback((finishedPhase: JourneyPhase) => {
     if (finishedPhase === "forward") {
@@ -358,10 +384,10 @@ export function SpatialExperience() {
   }, []);
 
   useEffect(() => {
-    if ((quietMode || textFirst) && (phase === "forward" || phase === "reverse")) {
+    if ((quietMode || textFirst || !sceneAvailable) && (phase === "forward" || phase === "reverse")) {
       onArrive(phase);
     }
-  }, [onArrive, phase, quietMode, textFirst]);
+  }, [onArrive, phase, quietMode, textFirst, sceneAvailable]);
 
   useEffect(() => {
     function onPopState() {
@@ -369,8 +395,8 @@ export function SpatialExperience() {
       if (!slug) {
         if (selectedRef.current) {
           setDestinationOpen(false);
-          setPhase(webgl && !quietMode && !textFirst ? "reverse" : "idle");
-          if (!webgl || quietMode || textFirst) {
+          setPhase(sceneAvailable && !quietMode && !textFirst ? "reverse" : "idle");
+          if (!sceneAvailable || quietMode || textFirst) {
             selectedRef.current = null;
             setSelectedSlug(null);
           }
@@ -379,13 +405,13 @@ export function SpatialExperience() {
         selectedRef.current = slug;
         setSelectedSlug(slug);
         setDestinationOpen(false);
-        setPhase(webgl && !quietMode && !textFirst ? "forward" : "idle");
-        if (!webgl || quietMode || textFirst) setDestinationOpen(true);
+        setPhase(sceneAvailable && !quietMode && !textFirst ? "forward" : "idle");
+        if (!sceneAvailable || quietMode || textFirst) setDestinationOpen(true);
       }
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [quietMode, textFirst, webgl]);
+  }, [quietMode, textFirst, sceneAvailable]);
 
   useEffect(() => {
     if (!destinationOpen && phase !== "forward") return;
@@ -403,6 +429,8 @@ export function SpatialExperience() {
   const activeDestination = selectedSlug ? getDestination(selectedSlug) : undefined;
   const hintedDestination = hintSlug ? getDestination(hintSlug) : undefined;
   const currentChapter = destinations[storyIndex];
+  const showSceneStatus = !textFirst && (webgl === false || saveData || sceneState === "failed" || sceneState === "slow" || (traveling && sceneState === "loading"));
+  const statusLabel = webgl === false || sceneState === "failed" ? "3D unavailable · static view" : saveData ? "Data saver · static view" : sceneState === "slow" ? "3D is taking longer · static view" : "Preparing 3D · static view";
 
   return (
     <main className={`spatial-home ${destinationOpen ? "is-destination" : ""} ${quietMode ? "quiet-motion" : ""} ${textFirst ? "text-first" : ""}`}>
@@ -432,16 +460,28 @@ export function SpatialExperience() {
       </header>
 
       <section id="top" ref={storyRef} className="jx-observatory" aria-labelledby="home-title" data-section="observatory" aria-hidden={destinationOpen || undefined} inert={destinationOpen || undefined}>
-        <div className="jx-observatory__pin" data-component="observatory-stage">
+        <div className={`jx-observatory__pin ${traveling ? "is-traveling" : ""}`} data-component="observatory-stage">
           <div className="jx-observatory__floorprint" aria-hidden="true"><span /><span /><span /></div>
-          <div className="scene-fallback" aria-hidden="true">
+          <div className={`scene-fallback active-room-${storyIndex + 1}`} aria-hidden="true">
             <div className="fallback-horizon" />
             {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`}><span>{item.index}</span></div>)}
             <div className="fallback-spine" />
+            <div className={`jx-scene-art art-${currentChapter.slug}`}><i /><i /><i /></div>
           </div>
-          {webgl && !textFirst && !saveData && (
-            <div className="spatial-canvas jx-observatory__canvas" aria-hidden="true">
-              <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} theme={theme} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} />
+          {webgl && !textFirst && !saveData && sceneState !== "failed" && (
+            <div className="spatial-canvas jx-observatory__canvas" aria-hidden="true" style={{ visibility: sceneAvailable ? "visible" : "hidden" }}>
+              <SceneBoundary key={sceneAttempt} onFailure={sceneFailed}>
+                <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} theme={theme} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} onReady={sceneReady} onFailure={sceneFailed} />
+              </SceneBoundary>
+            </div>
+          )}
+
+          {showSceneStatus && (
+            <div className="jx-scene-status" role="status">
+              <span className="status-label">{statusLabel}</span>
+              <strong>{currentChapter.index} / {currentChapter.label}</strong>
+              <p>{currentChapter.summary}</p>
+              <button type="button" onClick={() => changeTextFirst(true)}>Use text view</button>
             </div>
           )}
 
@@ -466,20 +506,30 @@ export function SpatialExperience() {
             </div>
           </div>
 
-          <div className="jx-observatory__chapter" ref={chapterRef} inert>
+          <div className="jx-observatory__chapter" data-state="tour" ref={chapterRef} inert>
             <p className="jx-observatory__eyebrow"><span>{currentChapter.index} / 06</span><span>DESTINATION IN VIEW</span></p>
             <h2>{currentChapter.label}</h2>
             <p className="jx-observatory__chapter-summary">{currentChapter.summary}</p>
-            <button type="button" id={`chapter-open-${currentChapter.slug}`} className="jx-observatory__open" disabled={phase !== "idle"} onClick={() => begin(currentChapter.slug, true, `chapter-open-${currentChapter.slug}`)}>
-              Open {currentChapter.label}<ArrowUpRight size={15} aria-hidden="true" />
-            </button>
+            <div className="jx-observatory__chapter-actions">
+              <button type="button" id={`chapter-open-${currentChapter.slug}`} className="jx-observatory__open" disabled={phase !== "idle"} onClick={() => begin(currentChapter.slug, true, `chapter-open-${currentChapter.slug}`)}>
+                Open {currentChapter.label}<ArrowUpRight size={15} aria-hidden="true" />
+              </button>
+              {currentChapter.slug === "products" && <>
+                <a className="jx-observatory__source" href="https://github.com/jacxishipping/bridgeai3/releases/tag/v0.3.1" target="_blank" rel="noopener noreferrer">AI Bridge release ↗</a>
+                <a className="jx-observatory__source" href="https://github.com/jacxishipping/JXGPU/releases/tag/v0.2.0-rc.8" target="_blank" rel="noopener noreferrer">JX-VGPU release ↗</a>
+              </>}
+            </div>
+            <nav className="jx-observatory__chapter-nav" aria-label="Move between rooms">
+              <button type="button" disabled={storyIndex === 0} onClick={() => goToChapter(storyIndex - 1)}>← Previous</button>
+              <button type="button" disabled={storyIndex === destinations.length - 1} onClick={() => goToChapter(storyIndex + 1)}>Next →</button>
+            </nav>
           </div>
 
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{`Destination in view: ${destinations[settledIndex].label}`}</span>
 
           <nav className="jx-observatory__index" aria-label="Threshold index">
             <div className="jx-observatory__index-head">
-              <button type="button" className="jx-observatory__tour" aria-pressed={tourPlaying} disabled={reducedMotion} onClick={() => setTourPlaying((value) => !value)} title={reducedMotion ? "Reduced motion is enabled in your device settings." : "Advance through the six thresholds automatically."}>
+              <button type="button" className="jx-observatory__tour" aria-pressed={tourPlaying} disabled={quietMode} onClick={() => setTourPlaying((value) => !value)} title={quietMode ? "Reduced motion is enabled." : "Advance through the six thresholds automatically."}>
                 {tourPlaying ? "Pause tour" : "Play tour"}
               </button>
             </div>
@@ -494,7 +544,7 @@ export function SpatialExperience() {
                   aria-label={`Go to ${item.label}`}
                   onClick={() => goToChapter(index)}
                 >
-                  {item.index}<i aria-hidden="true" />
+                  <span className="jx-observatory__stop-number">{item.index}</span><span className="jx-observatory__stop-label">{item.label}</span><i aria-hidden="true" />
                 </button>
               ))}
             </div>

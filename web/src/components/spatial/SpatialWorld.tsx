@@ -25,6 +25,8 @@ type Props = {
   storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
+  onReady: () => void;
+  onFailure: () => void;
 };
 
 type Vec3 = [number, number, number];
@@ -213,21 +215,21 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
 
   const numberTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
-    canvas.width = 256;
+    canvas.width = 512;
     canvas.height = 128;
     const context = canvas.getContext("2d");
     if (context) {
-      context.clearRect(0, 0, 256, 128);
+      context.clearRect(0, 0, 512, 128);
       context.fillStyle = dark ? "#a7a1ff" : "#514bb8";
-      context.font = "600 64px Courier New, monospace";
+      context.font = "600 42px Courier New, monospace";
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(String(index + 1).padStart(2, "0"), 128, 68);
+      context.fillText(`${destination.index}  ${destination.label.toUpperCase()}`, 256, 68, 485);
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
-  }, [index, dark]);
+  }, [destination.index, destination.label, dark]);
 
   useEffect(() => () => numberTexture.dispose(), [numberTexture]);
 
@@ -325,7 +327,7 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
       <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color={dark ? "#33343d" : "#c0b6a8"} roughness={0.62} metalness={0.04} /></mesh>
       <mesh position={[0, 0.18, 0.93]}><boxGeometry args={[0.72, 0.018, 0.018]} /><meshBasicMaterial color={highlighted ? "#625bd5" : "#77747d"} /></mesh>
       <mesh position={[0, 3.74, 0.36]}>
-        <planeGeometry args={[0.48, 0.24]} />
+        <planeGeometry args={[1.68, 0.42]} />
         <meshBasicMaterial map={numberTexture} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       {highlighted && <pointLight position={[0, 2.1, 0.9]} color="#746ee2" intensity={selected ? 0.48 : 0.22} distance={3.2} decay={2} />}
@@ -672,6 +674,16 @@ function AdaptiveQuality({ max, min = 1 }: { max: number; min?: number }) {
   return null;
 }
 
+function FirstFrame({ onReady }: { onReady: () => void }) {
+  const sent = useRef(false);
+  useFrame(() => {
+    if (sent.current) return;
+    sent.current = true;
+    onReady();
+  });
+  return null;
+}
+
 export function SpatialWorld(props: Props) {
   const [compact, setCompact] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
@@ -684,6 +696,17 @@ export function SpatialWorld(props: Props) {
     window.addEventListener("resize", updateCompact, { passive: true });
     return () => window.removeEventListener("resize", updateCompact);
   }, []);
+
+  useEffect(() => {
+    const canvas = canvasElement.current;
+    if (!canvas) return;
+    const contextLost = (event: Event) => {
+      event.preventDefault();
+      props.onFailure();
+    };
+    canvas.addEventListener("webglcontextlost", contextLost);
+    return () => canvas.removeEventListener("webglcontextlost", contextLost);
+  }, [canvasReady, props.onFailure]);
 
   useEffect(() => {
     const canvas = canvasElement.current;
@@ -735,6 +758,7 @@ export function SpatialWorld(props: Props) {
       }}
     >
       <Architecture {...props} />
+      <FirstFrame onReady={props.onReady} />
       <AdaptiveQuality max={compact ? 1.2 : 1.5} />
     </Canvas>
   );
