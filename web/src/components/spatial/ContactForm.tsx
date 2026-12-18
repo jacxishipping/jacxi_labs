@@ -1,11 +1,18 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { Copy, Mail } from "lucide-react";
+
+const CONTACT_EMAIL = "jacxishipping@gmail.com";
+
+type FormState = "idle" | "sending" | "sent" | "error";
 
 export function ContactForm() {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [state, setState] = useState<FormState>("idle");
   const [deliveryConfigured, setDeliveryConfigured] = useState(false);
   const [message, setMessage] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -19,6 +26,16 @@ export function ContactForm() {
       });
     return () => { active = false; };
   }, []);
+
+  async function copyEmail() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      setCopyMessage("Email address copied.");
+    } catch {
+      setCopyMessage("Copy is unavailable here. Select the email address or use the email link.");
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,14 +66,24 @@ export function ContactForm() {
 
   return (
     <>
-      <p className={`contact-delivery-note ${deliveryConfigured ? "ready" : "unavailable"}`} role="status">
+      <p className={`contact-delivery-note ${deliveryConfigured ? "ready" : "unavailable"}`} role="status" aria-live="polite">
         {deliveryConfigured ? (
           "Email delivery is connected. You can send an inquiry below."
         ) : (
-          <>Email delivery is not configured; submissions are not sent. For now, email <a href="mailto:jacxishipping@gmail.com">jacxishipping@gmail.com</a>.</>
+          "Email delivery is not configured; form submissions are not sent. Use the direct email option below."
         )}
       </p>
-      <form className="contact-form" onSubmit={submit}>
+      <div className="contact-email-actions">
+        <a className="contact-email-primary" href={`mailto:${CONTACT_EMAIL}`}><Mail size={15} aria-hidden="true" /> Email jacxishipping@gmail.com</a>
+        <button className="contact-copy-button" type="button" onClick={copyEmail}><Copy size={14} aria-hidden="true" /> Copy address</button>
+        <span className="contact-copy-feedback" role="status" aria-live="polite" aria-atomic="true">{copyMessage}</span>
+      </div>
+      <p className="contact-privacy" id="contact-privacy">
+        {deliveryConfigured
+          ? "Only press Send when you are ready to submit your inquiry. Please leave out passwords, API keys, and other secrets."
+          : "The disabled form does not transmit or store your details. The email link opens a draft in your mail app; anything you send is handled by your email provider. Please leave out passwords, API keys, and other secrets."}
+      </p>
+      <form className="contact-form" onSubmit={submit} aria-describedby="contact-privacy">
         <div className="contact-fields">
           <label className="field"><span>Name</span><input name="name" autoComplete="name" required minLength={2} maxLength={120} placeholder="Your name" disabled={!deliveryConfigured} /></label>
           <label className="field"><span>Email</span><input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@company.com" disabled={!deliveryConfigured} /></label>
@@ -67,7 +94,7 @@ export function ContactForm() {
           <button className="send-button" type="submit" disabled={!deliveryConfigured || state === "sending"}>
             {state === "sending" ? "Sending…" : state === "sent" ? "Sent" : "Send inquiry"}<span aria-hidden="true">↗</span>
           </button>
-          <p className={`form-feedback ${state}`} role="status" aria-live="polite">{message}</p>
+          <p className={`form-feedback ${state}`} role={state === "error" ? "alert" : "status"} aria-live={state === "error" ? "assertive" : "polite"}>{message}</p>
         </div>
       </form>
     </>

@@ -1,21 +1,24 @@
 # jacxiLabs Spatial Website
 
-The jacxiLabs client-facing site uses an architectural index of six destinations, now presented in a warm light palette with restrained indigo detail.
+The jacxiLabs client-facing site presents six confirmed service areas through an architectural index, with a text-first path available alongside the optional 3D experience.
 
 **Live site:** [jacxilabs.vercel.app](https://jacxilabs.vercel.app)
 
 ## Explore
 
-The home page presents six physical thresholds. Select one to travel through it; the destination opens as a real HTML interface, and its URL can be refreshed or shared. The return control reverses the camera journey.
+The home page presents six destinations in an accessible HTML index. Each destination is also available at `/about`, `/solutions`, `/products`, `/technology`, `/research`, and `/contact`. The 3D portals are an optional visual layer; keyboard, touch, reduced-motion, and text-first navigation work without relying on WebGL. Destination pages retain a persistent index, with a back-to-building control and Escape-key support in the spatial view. JXIA offers short contextual hints when a destination is focused or pointed to; quiet motion and reduced-motion settings keep these hints restrained.
 
-Direct routes are `/about`, `/solutions`, `/products`, `/technology`, `/research`, and `/contact`. On narrow screens, the thresholds reflow into a two-column, depth-based arrangement; the destination list remains touch accessible. Reduced-motion and non-WebGL alternatives are included.
+The Solutions page includes an optional choose-your-path flow that links to the confirmed services and relevant product pages.
 
-## Content boundaries
+## Products
 
-The Solutions destination uses the six service areas approved for this concept. No product catalogue or research publications/results were supplied, so those spaces explicitly reserve room for verified material rather than inventing releases, experiments, or performance claims.
+The Products page links to official release files, documentation, and locally rendered architecture diagrams for:
+
+- **AI Bridge v0.3.1 (public release):** local/lab GO; small controlled fleet CONDITIONAL GO pending hosted/physical RC evidence; public multi-tenant SaaS NO-GO.
+- **JX-VGPU v0.2.0-rc.8 (pre-release):** virtual compute backed by CPU cores and system RAM, not a physical GPU; external hardware validation gates remain open.
+
+Product links and release versions are sourced from the public jacxishipping repositories: [AI Bridge release](https://github.com/jacxishipping/bridgeai3/releases/tag/v0.3.1) and [JX-VGPU release](https://github.com/jacxishipping/JXGPU/releases/tag/v0.2.0-rc.8).
 
 ## Contact intake
 
-The form validates in the browser and on `POST /api/contact`. Production delivery uses Resend's email API from the server only. Configure `RESEND_API_KEY` as a sensitive environment variable, `CONTACT_FROM_EMAIL` as a sender already verified in Resend, and `CONTACT_TO_EMAIL` as the recipient.
-
-The contact page checks delivery readiness before enabling the form. When any delivery setting is missing, it clearly says submissions are not sent, disables the form, and offers `jacxishipping@gmail.com` as a direct email alternative. The API returns `503`; invalid fields return `422`; provider failures return `502`. A submission is reported as delivered only after Resend returns a successful response.
+Email delivery is unconfigured. The site keeps the contact form disabled and clearly states that form submissions are not sent. Visitors can email [jacxishipping@gmail.com](mailto:jacxishipping@gmail.com) directly or copy the address. The page explains that the disabled form does not transmit or store details and reminds visitors not to send passwords, API keys, or other secrets.

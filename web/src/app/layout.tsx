@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "jacxiLabs — Intelligence, given form.",
-  description: "Explore the jacxiLabs spatial concept: a systems-first perspective on applied AI engineering.",
+  title: "jacxiLabs — AI systems, built for work.",
+  description: "Explore jacxiLabs services in agentic AI, automation, custom AI infrastructure, intelligent workflows, AI-powered applications, and multimodal systems. View product status for AI Bridge and JX-VGPU.",
 };
 
 export const viewport: Viewport = {

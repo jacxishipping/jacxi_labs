@@ -1,0 +1,20 @@
+flowchart LR
+  Client["Authorized AI assistants and coding agents"]
+  subgraph Control["AI Bridge policy-governed control plane"]
+    Auth["OAuth / API gateway"]
+    Policy["Policy engine and human approvals"]
+    Audit["Audited task and decision records"]
+    Store[("Control-plane data store")]
+    Auth --> Policy
+    Policy --> Audit
+    Policy <--> Store
+  end
+  subgraph Endpoints["Owner-authorized endpoints"]
+    Linux["Linux agent"]
+    Windows["Windows client"]
+    macOS["macOS agent"]
+  end
+  Client --> Auth
+  Linux -. "outbound authenticated connection" .-> Policy
+  Windows -. "outbound authenticated connection" .-> Policy
+  macOS -. "outbound authenticated connection" .-> Policy

@@ -1,0 +1,13 @@
+flowchart TB
+  Apps["Applications and AI workloads"] --> Interfaces["Rust / C / C++ / Python SDKs and CLI"]
+  Interfaces --> Runtime["JX-VGPU runtime and virtual device manager"]
+  subgraph Host["Host machine: CPU-based virtual compute"]
+    Runtime --> Scheduler["Scheduler and parallel execution"]
+    Runtime --> Kernels["Compute kernels and runtime SIMD dispatch"]
+    Runtime --> Tensor["Tensor and CPU inference modules"]
+    Scheduler --> CPU["Physical CPU cores"]
+    Kernels --> CPU
+    Tensor --> CPU
+    Runtime --> RAM["Host system RAM — not physical VRAM"]
+  end
+  Runtime -. "distributed CPU compute" .-> Workers["Optional authenticated CPU worker nodes"]
