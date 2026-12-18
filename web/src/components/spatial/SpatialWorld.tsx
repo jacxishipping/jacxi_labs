@@ -443,6 +443,7 @@ function RouteTrace({ mobile, storyProgress }: { mobile: boolean; storyProgress:
 function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgress, onSelect, onArrive }: Props) {
   const viewport = useThree((state) => state.size);
   const mobile = viewport.width <= 760;
+  const compactPhone = viewport.width <= 360;
   const dark = theme === "dark";
   const portalLayout = mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]);
   const guideRef = useRef<THREE.Group>(null);
@@ -488,8 +489,8 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
       {!destinationSlug && (
         <group
           ref={guideRef}
-          position={mobile ? [1.35, 0.92, 1.0] : [4.7, 0.92, 1.0]}
-          scale={mobile ? 0.95 : 1.08}
+          position={mobile ? [1.35, compactPhone ? 0.1 : 0.92, 1.0] : [4.2, 0.92, 1.0]}
+          scale={mobile ? 0.95 : 1.15}
         >
           <Suspense fallback={null}>
             <JXIACharacter
