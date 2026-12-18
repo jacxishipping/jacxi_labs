@@ -21,7 +21,7 @@ body {
   color: var(--jx-dark);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -52,7 +52,7 @@ body {
   --accent: #7772e9;
 }
 html, body { width: 100%; min-height: 100%; margin: 0; background: var(--ink); color: var(--paper); }
-body { overflow-x: hidden; font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
+body { overflow-x: clip; font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 1px solid #a19aff; outline-offset: 4px; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { JXIACharacter } from "@/components/jxia/JXIACharacter";
@@ -13,11 +13,15 @@ const mobilePortals: [number, number][] = [
   [-1.28, -2.3], [1.28, -2.3], [-1.28, -5.9], [1.28, -5.9], [-1.28, -9.5], [1.28, -9.5],
 ];
 
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+const smooth01 = (value: number) => value * value * (3 - 2 * value);
+
 type JourneyPhase = "idle" | "forward" | "reverse" | "arrived";
 type Props = {
   phase: JourneyPhase;
   destinationSlug: string | null;
   quietMotion: boolean;
+  storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
 };
@@ -88,10 +92,75 @@ function Portal({ index, x, z, onSelect, disabled, selected, quietMotion }: { in
   );
 }
 
-function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive }: Props) {
+function Canopy({ mobile, storyProgress }: { mobile: boolean; storyProgress: MutableRefObject<number> }) {
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (!group.current) return;
+    const reveal = smooth01(clamp01((storyProgress.current - 0.025) / 0.19));
+    group.current.position.y = reveal * (mobile ? 5.5 : 6.4);
+  });
+  return (
+    <group ref={group}>
+      <mesh position={[0, 4.42, mobile ? -7.3 : -3.6]} castShadow receiveShadow>
+        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} />
+        <meshStandardMaterial color="#d3d0c8" roughness={0.72} metalness={0.1} />
+      </mesh>
+      {Array.from({ length: mobile ? 7 : 15 }, (_, i) => (
+        <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, mobile ? -7.3 : -3.6]} castShadow>
+          <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} />
+          <meshStandardMaterial color="#a19e97" roughness={0.52} metalness={0.28} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function RouteTrace({ mobile, storyProgress }: { mobile: boolean; storyProgress: MutableRefObject<number> }) {
+  const curve = useMemo(() => {
+    const points = (mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]))
+      .map(([x, z]) => new THREE.Vector3(x, 0.045, z));
+    return new THREE.CatmullRomCurve3(points, false, "centripetal", 0.2);
+  }, [mobile]);
+  const geometry = useMemo(() => new THREE.TubeGeometry(curve, 240, 0.025, 6, false), [curve]);
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uProgress: { value: 0 } },
+    vertexShader: `
+      varying float vPath;
+      void main() {
+        vPath = uv.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float uProgress;
+      varying float vPath;
+      void main() {
+        float line = 1.0 - smoothstep(uProgress - 0.008, uProgress + 0.008, vPath);
+        float head = 1.0 - smoothstep(0.0, 0.026, abs(vPath - uProgress));
+        float alpha = line * (0.34 + 0.62 * head);
+        if (alpha < 0.015) discard;
+        gl_FragColor = vec4(vec3(0.31, 0.29, 0.72), alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  }), []);
+  useFrame(() => {
+    material.uniforms.uProgress.value = clamp01((storyProgress.current - 0.1) / 0.8);
+  });
+  return <mesh geometry={geometry} material={material} renderOrder={4} />;
+}
+
+function Architecture({ phase, destinationSlug, quietMotion, storyProgress, onSelect, onArrive }: Props) {
   const viewport = useThree((state) => state.size);
   const mobile = viewport.width <= 760;
   const portalLayout = mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]);
+  const guideRef = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (guideRef.current) guideRef.current.visible = !mobile || storyProgress.current < 0.1;
+  });
   return (
     <>
       <color attach="background" args={["#f2f1ec"]} />
@@ -115,10 +184,8 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
           <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color="#d0cdc5" />
         </mesh>
       ))}
-      {/* Continuous canopy and rear spine bind the six thresholds into one building. */}
-      <mesh position={[0, 4.42, mobile ? -7.3 : -3.6]} castShadow receiveShadow>
-        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} /><meshStandardMaterial color="#d3d0c8" roughness={0.72} metalness={0.1} />
-      </mesh>
+      {/* The canopy rises once with the visitor's scroll to reveal the connected thresholds. */}
+      <Canopy mobile={mobile} storyProgress={storyProgress} />
       <mesh position={[0, 2.8, mobile ? -16.7 : -8.3]} receiveShadow>
         <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color="#e0ddd5" roughness={0.78} metalness={0.06} />
       </mesh>
@@ -127,13 +194,8 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
           <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color="#b7b3aa" roughness={0.68} metalness={0.18} />
         </mesh>
       ))}
-      {Array.from({ length: mobile ? 7 : 15 }, (_, i) => (
-        <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, mobile ? -7.3 : -3.6]} castShadow>
-          <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} /><meshStandardMaterial color="#a19e97" roughness={0.52} metalness={0.28} />
-        </mesh>
-      ))}
       {/* Central basalt monolith: a quiet anchor behind the doorways, not a glowing orb. */}
-      <group position={[0, 0, -5.65]}>
+      {!mobile && <group position={[0, 0, -5.65]}>
         <mesh position={[0, 1.56, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.92, 3.12, 0.48]} /><meshStandardMaterial color="#66636d" roughness={0.42} metalness={0.28} />
         </mesh>
@@ -143,12 +205,13 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
         <mesh position={[0, 0.12, 0]}>
           <boxGeometry args={[1.48, 0.24, 0.86]} /><meshStandardMaterial color="#89858d" roughness={0.58} metalness={0.18} />
         </mesh>
-      </group>
+      </group>}
       {/* JXIA stands in a portal gap as the atrium guide, inside this shared canvas. */}
       {!destinationSlug && (
         <group
+          ref={guideRef}
           position={mobile ? [0, 0.92, -2.3] : [5.2, 0.92, portalZ]}
-          scale={mobile ? 0.42 : 0.64}
+          scale={mobile ? 0.72 : 0.96}
         >
           <Suspense fallback={null}>
             <JXIACharacter
@@ -178,20 +241,32 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
       {destinations.map((destination, index) => (
         <Portal key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} onSelect={onSelect} disabled={phase !== "idle"} selected={destinationSlug === destination.slug} quietMotion={quietMotion} />
       ))}
-      <CameraJourney phase={phase} destinationSlug={destinationSlug} quietMotion={quietMotion} onArrive={onArrive} />
+      <RouteTrace mobile={mobile} storyProgress={storyProgress} />
+      <CameraJourney phase={phase} destinationSlug={destinationSlug} quietMotion={quietMotion} storyProgress={storyProgress} onArrive={onArrive} />
     </>
   );
 }
 
-function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<Props, "phase" | "destinationSlug" | "quietMotion" | "onArrive">) {
+function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onArrive }: Pick<Props, "phase" | "destinationSlug" | "quietMotion" | "storyProgress" | "onArrive">) {
   const { camera } = useThree();
   const viewport = useThree((state) => state.size);
   const pointer = useThree((state) => state.pointer);
   const mobile = viewport.width <= 760;
+  const startPose = useMemo(() => mobile
+    ? { position: [0, 9, 11] as const, look: [0, 1.1, -6] as const }
+    : { position: [-2.2, 8.4, 15] as const, look: [-2.2, 1.8, -3.4] as const }, [mobile]);
+  const poses = useMemo(() => (mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number])).map(([x, z]) => ({
+    position: [x, mobile ? 2.35 : 2.05, mobile ? z + 3.15 : 3.5] as const,
+    look: [x, mobile ? 1.72 : 1.68, mobile ? z - 4.65 : -7.2] as const,
+  })), [mobile]);
   const startPosition = useRef(new THREE.Vector3());
   const endPosition = useRef(new THREE.Vector3());
   const startLook = useRef(new THREE.Vector3());
   const endLook = useRef(new THREE.Vector3());
+  const lastScrollPosition = useRef(new THREE.Vector3(...startPose.position));
+  const lastScrollLook = useRef(new THREE.Vector3(...startPose.look));
+  const targetPosition = useRef(new THREE.Vector3(...startPose.position));
+  const targetLook = useRef(new THREE.Vector3(...startPose.look));
   const elapsed = useRef(1.85);
   const arrived = useRef(false);
   const priorPhase = useRef<JourneyPhase>("idle");
@@ -208,21 +283,21 @@ function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<P
     camera.getWorldDirection(direction);
     startLook.current.copy(camera.position).add(direction.multiplyScalar(5));
     if (phase === "reverse") {
-      endPosition.current.set(0, 2.65, 13);
-      endLook.current.set(0, 1.48, -1.8);
+      endPosition.current.copy(lastScrollPosition.current);
+      endLook.current.copy(lastScrollLook.current);
     } else {
       const index = destinations.findIndex((item) => item.slug === destinationSlug);
       const [x, z] = mobile ? mobilePortals[Math.max(0, index)] : [portalX[Math.max(0, index)], portalZ];
-      endPosition.current.set(x, 1.58, mobile ? z - 3.8 : -5.65);
-      endLook.current.set(x, 1.58, mobile ? z - 8.4 : -10);
+      endPosition.current.set(x, 1.85, mobile ? z + 2.8 : 1.25);
+      endLook.current.set(x, 1.72, mobile ? z - 3.9 : -8.2);
     }
-  }, [camera, destinationSlug, mobile, phase]);
+  }, [camera, destinationSlug, mobile, phase, startPose]);
 
   useEffect(() => {
     if (phase === "idle") {
       priorPhase.current = "idle";
-      camera.position.set(0, 2.65, 13);
-      camera.lookAt(0, 1.48, -1.8);
+      camera.position.copy(lastScrollPosition.current);
+      camera.lookAt(lastScrollLook.current);
     }
   }, [camera, phase, quietMotion]);
 
@@ -248,13 +323,29 @@ function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<P
       return;
     }
 
-    if (phase === "idle" && !quietMotion && !mobile) {
-      const targetX = pointer.x * 0.18;
-      const targetY = 2.65 + pointer.y * 0.075;
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX, 3.2, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, 3.2, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, 13, 3.2, delta);
-      camera.lookAt(pointer.x * 0.12, 1.48 + pointer.y * 0.035, -1.8);
+    if (phase === "idle") {
+      const p = storyProgress.current;
+      const path = clamp01((p - 0.16) / 0.74) * (poses.length - 1);
+      const index = Math.min(poses.length - 2, Math.floor(path));
+      const fraction = smooth01(path - index);
+      const a = poses[index];
+      const b = poses[Math.min(index + 1, poses.length - 1)];
+      const entry = smooth01(clamp01(p / 0.17));
+      const pointerEase = !quietMotion && !mobile && p < 0.04 ? 1 : 0;
+      targetPosition.current.set(
+        startPose.position[0] + (a.position[0] + (b.position[0] - a.position[0]) * fraction - startPose.position[0]) * entry + pointer.x * 0.08 * pointerEase,
+        startPose.position[1] + (a.position[1] + (b.position[1] - a.position[1]) * fraction - startPose.position[1]) * entry + pointer.y * 0.035 * pointerEase,
+        startPose.position[2] + (a.position[2] + (b.position[2] - a.position[2]) * fraction - startPose.position[2]) * entry,
+      );
+      targetLook.current.set(
+        startPose.look[0] + (a.look[0] + (b.look[0] - a.look[0]) * fraction - startPose.look[0]) * entry + pointer.x * 0.05 * pointerEase,
+        startPose.look[1] + (a.look[1] + (b.look[1] - a.look[1]) * fraction - startPose.look[1]) * entry + pointer.y * 0.02 * pointerEase,
+        startPose.look[2] + (a.look[2] + (b.look[2] - a.look[2]) * fraction - startPose.look[2]) * entry,
+      );
+      lastScrollPosition.current.copy(targetPosition.current);
+      lastScrollLook.current.copy(targetLook.current);
+      camera.position.copy(targetPosition.current);
+      camera.lookAt(targetLook.current);
     }
   });
   return null;
@@ -313,7 +404,7 @@ export function SpatialWorld(props: Props) {
     <Canvas
       dpr={compact ? [1, 1.2] : [1, 1.5]}
       frameloop={shouldRender || props.phase === "forward" || props.phase === "reverse" ? "always" : "never"}
-      camera={{ position: [0, 2.65, 13], fov: 36, near: 0.1, far: 60 }}
+      camera={{ position: [0, 8.4, 15], fov: compact ? 70 : 36, near: 0.1, far: 60 }}
       gl={{ antialias: true, powerPreference: "low-power", alpha: false }}
       shadows={!compact}
       aria-hidden="true"

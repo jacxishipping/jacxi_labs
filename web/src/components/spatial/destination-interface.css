@@ -89,6 +89,7 @@
 .destination-screen.destination-route {
   position: relative;
   min-height: 100svh;
+  overflow: clip;
 }
 
 @keyframes destination-interface-arrive {
@@ -227,6 +228,10 @@
   overflow: auto;
   padding: clamp(22px, 3vw, 44px) clamp(20px, 8vw, 128px) 0;
   scrollbar-color: #b8b5ad var(--destination-paper);
+}
+
+.destination-screen.destination-route .destination-scroll {
+  overflow: visible;
 }
 
 .destination-screen .destination-topline {

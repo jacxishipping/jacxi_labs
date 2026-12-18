@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { destinations, getDestination } from "@/data/destinations";
 import { DestinationInterface } from "@/components/spatial/DestinationInterface";
+import { ReleaseLedger } from "@/components/spatial/ReleaseLedger";
 import { useJXIAStore } from "@/store/jxiaStore";
 import "./spatial-home.css";
 
@@ -13,6 +14,7 @@ type SceneProps = {
   phase: JourneyPhase;
   destinationSlug: string | null;
   quietMotion: boolean;
+  storyProgress: MutableRefObject<number>;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
 };
@@ -20,6 +22,8 @@ const SpatialWorld = dynamic<SceneProps>(
   () => import("@/components/spatial/SpatialWorld").then((module) => module.SpatialWorld),
   { ssr: false, loading: () => null }
 );
+
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 function hasWebGL() {
   try {
@@ -39,8 +43,14 @@ export function SpatialExperience() {
   const [quietMotion, setQuietMotion] = useState(false);
   const [textFirst, setTextFirst] = useState(false);
   const [hintSlug, setHintSlug] = useState<string | null>(null);
+  const [storyIndex, setStoryIndex] = useState(0);
+  const storyProgress = useRef(0);
+  const storyRef = useRef<HTMLElement>(null);
+  const introRef = useRef<HTMLDivElement>(null);
+  const chapterRef = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<HTMLSpanElement>(null);
   const selectedRef = useRef<string | null>(null);
-  const lastOpeningSlug = useRef<string | null>(null);
+  const lastOpeningId = useRef<string | null>(null);
   const previousDestinationOpen = useRef(false);
   const quietMode = reducedMotion || quietMotion;
   const jxiaState = useJXIAStore((state) => state.state);
@@ -61,21 +71,81 @@ export function SpatialExperience() {
   }, [quietMode]);
 
   useEffect(() => {
+    if (!destinationOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [destinationOpen]);
+
+  useEffect(() => {
     if (destinationOpen) {
       window.requestAnimationFrame(() => document.getElementById("destination-title")?.focus());
     } else if (previousDestinationOpen.current) {
       window.requestAnimationFrame(() => {
-        const opener = lastOpeningSlug.current && document.getElementById(`destination-link-${lastOpeningSlug.current}`);
+        const opener = lastOpeningId.current && document.getElementById(lastOpeningId.current);
         (opener || document.getElementById("home-title"))?.focus();
       });
     }
     previousDestinationOpen.current = destinationOpen;
   }, [destinationOpen]);
 
-  const begin = useCallback((slug: string, syncPath = true) => {
+  // One native-scroll read, one write pass: the camera, route ink and chapter label share progress.
+  useEffect(() => {
+    const stage = storyRef.current;
+    if (!stage) return;
+    document.documentElement.classList.add("jx-scroll-ready");
+    let frame = 0;
+    let lastIndex = -1;
+    const update = () => {
+      frame = 0;
+      const rect = stage.getBoundingClientRect();
+      const travel = Math.max(1, stage.offsetHeight - window.innerHeight);
+      const progress = textFirst ? 0 : clamp01(-rect.top / travel);
+      storyProgress.current = progress;
+
+      const entry = clamp01((progress - 0.035) / 0.14);
+      const chapter = clamp01((progress - 0.105) / 0.13);
+      const intro = introRef.current;
+      const chapterPanel = chapterRef.current;
+      if (intro) {
+        intro.style.opacity = String(1 - entry);
+        intro.style.transform = `translate3d(0, ${-entry * 18}px, 0)`;
+        intro.inert = entry > 0.92 && !textFirst;
+      }
+      if (chapterPanel) {
+        chapterPanel.style.opacity = textFirst ? "0" : String(chapter);
+        chapterPanel.style.transform = `translate3d(0, ${(1 - chapter) * 16}px, 0)`;
+        chapterPanel.inert = chapter < 0.12 || textFirst;
+      }
+      if (pathRef.current) {
+        pathRef.current.style.transform = `scaleX(${clamp01((progress - 0.12) / 0.77)})`;
+      }
+
+      const routeProgress = clamp01((progress - 0.12) / 0.77);
+      const nextIndex = Math.min(destinations.length - 1, Math.floor(routeProgress * destinations.length));
+      if (nextIndex !== lastIndex) {
+        lastIndex = nextIndex;
+        setStoryIndex(nextIndex);
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      document.documentElement.classList.remove("jx-scroll-ready");
+    };
+  }, [textFirst, storyProgress]);
+
+  const begin = useCallback((slug: string, syncPath = true, openerId?: string) => {
     if (phase !== "idle" || destinationOpen) return;
     selectedRef.current = slug;
-    lastOpeningSlug.current = slug;
+    lastOpeningId.current = openerId ?? `destination-link-${slug}`;
     setSelectedSlug(slug);
     setDestinationOpen(false);
     const goImmediately = !webgl || reducedMotion || quietMotion || textFirst;
@@ -164,17 +234,18 @@ export function SpatialExperience() {
 
   const activeDestination = selectedSlug ? getDestination(selectedSlug) : undefined;
   const hintedDestination = hintSlug ? getDestination(hintSlug) : undefined;
+  const currentChapter = destinations[storyIndex];
 
   return (
     <main className={`spatial-home ${destinationOpen ? "is-destination" : ""} ${quietMode ? "quiet-motion" : ""} ${textFirst ? "text-first" : ""}`}>
-      <header className="spatial-header" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
+      <header className="spatial-header jx-header" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
         <a className="wordmark" href="/" aria-label="jacxiLabs home">
           <span className="wordmark-symbol" aria-hidden="true"><i /><i /><i /></span>
           <span>jacxi<span className="wordmark-light">Labs</span></span>
         </a>
-        <div className="header-metadata"><span>AI SYSTEMS / ENGINEERED</span><span className="live-mark"><i /> BUILT FOR REAL WORK</span></div>
-        <div className="header-controls" aria-label="Experience controls">
-          <button className="header-mode" type="button" aria-pressed={quietMode} disabled={reducedMotion} onClick={() => setQuietMotion((value) => !value)} title={reducedMotion ? "Reduced motion is enabled in your device settings." : "Reduce camera and hint motion."}>
+        <div className="header-metadata jx-header__metadata"><span>AI SYSTEMS / ENGINEERED</span><span className="live-mark"><i /> BUILT FOR REAL WORK</span></div>
+        <div className="header-controls jx-header__controls" aria-label="Experience controls">
+          <button className="header-mode" type="button" aria-pressed={quietMode} disabled={reducedMotion} onClick={() => setQuietMotion((value) => !value)} title={reducedMotion ? "Reduced motion is enabled in your device settings." : "Reduce pointer and ambient motion."}>
             {reducedMotion ? "Reduced motion" : quietMotion ? "Quiet motion: on" : "Quiet motion: off"}
           </button>
           <button className="header-mode" type="button" aria-pressed={textFirst} onClick={() => setTextFirst((value) => !value)}>
@@ -183,76 +254,119 @@ export function SpatialExperience() {
         </div>
       </header>
 
-      <div className="home-layout">
-      <section className={`home-copy ${destinationOpen ? "copy-hidden" : ""}`} aria-label="Spatial experience introduction" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
-        <div className="kicker"><span>JX / 01</span><span>AI SYSTEMS FOR REAL WORK</span></div>
-        <h1 id="home-title" tabIndex={-1}>Intelligence,<br /><em>built for work.</em></h1>
-        <p className="home-lede">From the first idea to the systems behind it, we shape AI around the work people actually do.</p>
-        <p className="home-services">Agentic AI <span> / </span> Automation <span> / </span> AI infrastructure <span> / </span> Intelligent workflows <span> / </span> AI applications <span> / </span> Multimodal systems</p>
-        <div className="hero-actions">
-          <a className="hero-primary" href="/solutions">Explore solutions <ArrowUpRight size={15} aria-hidden="true" /></a>
-          <a className="hero-secondary" href="/contact">Contact <ArrowUpRight size={14} aria-hidden="true" /></a>
-          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{jxiaState === "GREETING" ? jxiaGreeting : ""}</span>
+      <section id="top" ref={storyRef} className="jx-observatory" aria-labelledby="home-title" data-section="observatory" aria-hidden={destinationOpen || undefined} inert={destinationOpen || undefined}>
+        <div className="jx-observatory__pin" data-component="observatory-stage">
+          <div className="jx-observatory__floorprint" aria-hidden="true"><span /><span /><span /></div>
+          <div className="scene-fallback" aria-hidden="true">
+            <div className="fallback-horizon" />
+            {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`} />)}
+            <div className="fallback-spine" />
+          </div>
+          {webgl && !textFirst && (
+            <div className="spatial-canvas jx-observatory__canvas" aria-hidden="true">
+              <SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} storyProgress={storyProgress} onSelect={begin} onArrive={onArrive} />
+            </div>
+          )}
+
+          <div className="jx-observatory__topline" aria-hidden="true"><span>JX / PORCELAIN OBSERVATORY</span><span>ATRIUM · SIX THRESHOLDS</span></div>
+
+          <div className="jx-observatory__intro" ref={introRef}>
+            <div className="jx-observatory__eyebrow"><span>JX / 01</span><span>AI SYSTEMS FOR REAL WORK</span></div>
+            <h1 id="home-title" tabIndex={-1}>Intelligence,<br />built for <em>work.</em></h1>
+            <p className="jx-observatory__lede">From the first idea to the systems behind it, we shape AI around the work people actually do.</p>
+            <p className="jx-observatory__services">Agentic AI <i>/</i> Automation <i>/</i> AI infrastructure <i>/</i> Intelligent workflows <i>/</i> AI applications <i>/</i> Multimodal systems</p>
+            <div className="jx-observatory__actions">
+              <a className="jx-observatory__primary" href="/solutions">Explore solutions <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <a className="jx-observatory__secondary" href="/contact">Contact <ArrowUpRight size={15} aria-hidden="true" /></a>
+            </div>
+            <p className="jx-observatory__scroll-hint"><span aria-hidden="true"><ArrowDown size={14} /></span> Scroll to travel through six thresholds</p>
+            <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{jxiaState === "GREETING" ? jxiaGreeting : ""}</span>
+            <div className="jx-observatory__text-atlas" aria-label="Six destination links">
+              {destinations.map((item) => (
+                <a key={item.slug} id={`text-destination-link-${item.slug}`} href={`/${item.slug}`} onClick={(event) => { event.preventDefault(); begin(item.slug, true, `text-destination-link-${item.slug}`); }}>
+                  <span>{item.index}</span>{item.label}<ArrowUpRight size={13} aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div className="jx-observatory__chapter" ref={chapterRef} aria-live="polite" aria-atomic="true" inert>
+            <p className="jx-observatory__eyebrow"><span>{currentChapter.index} / 06</span><span>DESTINATION IN VIEW</span></p>
+            <h2>{currentChapter.label}</h2>
+            <p className="jx-observatory__chapter-summary">{currentChapter.summary}</p>
+            <button type="button" id={`chapter-open-${currentChapter.slug}`} className="jx-observatory__open" disabled={phase !== "idle"} onClick={() => begin(currentChapter.slug, true, `chapter-open-${currentChapter.slug}`)}>
+              Open {currentChapter.label}<ArrowUpRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="jx-observatory__index" aria-hidden="true">
+            <div className="jx-observatory__index-track"><span ref={pathRef} /></div>
+            <div className="jx-observatory__index-steps">
+              {destinations.map((item, index) => <span key={item.slug} className={index === storyIndex ? "is-active" : ""}>{item.index}<i /></span>)}
+            </div>
+          </div>
+
+          <div className="jx-observatory__guide" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
+            <div><span>MEET YOUR GUIDE</span><p>Explore the building with JXIA.</p></div>
+            <button type="button" onClick={sayHello}>{jxiaState === "GREETING" ? "JXIA is waving" : "Say hello"}<ArrowUpRight size={14} aria-hidden="true" /></button>
+          </div>
+          {!destinationOpen && hintSlug && (
+            <div className={`jx-observatory__field-note ${quietMode ? "is-quiet" : ""}`} aria-hidden="true">
+              <span>JXIA / FIELD NOTE</span><p>{hintedDestination?.hint}</p>
+            </div>
+          )}
         </div>
-        <a className="pathfinder-prompt" href="/solutions#choose-your-path">Not sure where to start? Choose a path <ArrowUpRight size={14} aria-hidden="true" /></a>
       </section>
 
-      <div className="home-stage" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
-        <div className="scene-fallback" aria-hidden="true">
-          <div className="fallback-horizon" />
-          {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`} />)}
-          <div className="fallback-spine" />
-        </div>
-        {webgl && !textFirst && <div className="spatial-canvas" aria-hidden="true"><SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} onSelect={begin} onArrive={onArrive} /></div>}
-        <div className="stage-topline" aria-hidden="true"><span>JX / SPATIAL INDEX</span><span>01 — 06</span></div>
-        <div className="stage-caption">
-          <div><span className="stage-caption-label">MEET YOUR GUIDE</span><p>Explore the building with JXIA.</p></div>
-          <button className="hero-jxia-action" type="button" onClick={sayHello}>
-            {jxiaState === "GREETING" ? "JXIA is waving" : "Say hello"}<ArrowUpRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-        {!destinationOpen && hintSlug && <div className={`jxia-hint ${quietMode ? "is-quiet" : ""}`} aria-hidden="true"><span>JXIA / FIELD NOTE</span><p>{hintedDestination?.hint}</p></div>}
+      <div className="jx-afterstory" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
+          <section className="jx-atlas" aria-labelledby="jx-atlas-title" data-section="destination-atlas">
+            <div className="jx-atlas__head">
+              <div><p className="jx-atlas__eyebrow">A WORKING INDEX / 01—06</p><h2 id="jx-atlas-title">Choose a threshold.</h2></div>
+              <p>Six ways into the work. Each room opens directly, with the same accessible text-first route.</p>
+            </div>
+            <nav className="jx-atlas__grid" aria-label="Six jacxiLabs destinations">
+              {destinations.map((item) => (
+                <a
+                  key={item.slug}
+                  id={`destination-link-${item.slug}`}
+                  href={`/${item.slug}`}
+                  className={`jx-atlas__link ${selectedSlug === item.slug ? "is-selected" : ""}`}
+                  onClick={(event) => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    if (phase === "idle") begin(item.slug);
+                  }}
+                  onFocus={() => setHintSlug(item.slug)}
+                  onBlur={() => setHintSlug(null)}
+                  onMouseEnter={() => setHintSlug(item.slug)}
+                  onMouseLeave={() => setHintSlug(null)}
+                  aria-current={selectedSlug === item.slug ? "page" : undefined}
+                  aria-describedby={`jxia-note-${item.slug}`}
+                >
+                  <span className="jx-atlas__number">{item.index}</span>
+                  <span className="jx-atlas__copy"><strong>{item.label}</strong><span>{item.summary}</span></span>
+                  <ArrowUpRight className="jx-atlas__arrow" size={17} aria-hidden="true" />
+                  <span className="sr-only" id={`jxia-note-${item.slug}`}>JXIA note: {item.hint}</span>
+                </a>
+              ))}
+            </nav>
+          </section>
+
+          <ReleaseLedger />
+
+          <footer className="jx-contact-band" data-section="contact-band">
+            <div className="jx-contact-band__inner">
+              <div><p className="jx-contact-band__eyebrow">NEXT / A DIRECT CONVERSATION</p><h2>Bring us the hard part.</h2><p>Start with the work, its constraints, and what a better outcome would look like.</p></div>
+              <div className="jx-contact-band__action">
+                <a href="mailto:jacxishipping@gmail.com">Email jacxishipping@gmail.com <ArrowUpRight size={17} aria-hidden="true" /></a>
+                <span>Website form delivery remains unconfigured; email is the direct fallback.</span>
+              </div>
+            </div>
+            <div className="jx-contact-band__foot"><span>JACXILABS / AI SYSTEMS, ENGINEERED</span><a href="#top">Return to the atrium ↑</a></div>
+          </footer>
       </div>
-      </div>
 
-      {!destinationOpen && (
-        <nav className="destination-nav" aria-label="Explore destinations" aria-busy={phase !== "idle"}>
-          <div className="nav-label"><span>EXPLORE JACXILABS</span><span>SIX DESTINATIONS <ArrowDownRight size={14} aria-hidden="true" /></span></div>
-          <div className="destination-list">
-            {destinations.map((item) => (
-              <a
-                key={item.slug}
-                id={`destination-link-${item.slug}`}
-                href={`/${item.slug}`}
-                className={`destination-link ${selectedSlug === item.slug ? "is-selected" : ""}`}
-                onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  if (phase === "idle") begin(item.slug);
-                }}
-                onFocus={() => setHintSlug(item.slug)}
-                onBlur={() => setHintSlug(null)}
-                onMouseEnter={() => setHintSlug(item.slug)}
-                onMouseLeave={() => setHintSlug(null)}
-                aria-current={selectedSlug === item.slug ? "page" : undefined}
-                aria-describedby={`jxia-note-${item.slug}`}
-              >
-                <span className="destination-index">{item.index}</span>
-                <span className="destination-name">{item.label}</span>
-                <ArrowUpRight className="destination-arrow" size={14} strokeWidth={1.35} aria-hidden="true" />
-                <span className="sr-only" id={`jxia-note-${item.slug}`}>JXIA note: {item.hint}</span>
-              </a>
-            ))}
-          </div>
-        </nav>
-      )}
-
-      <div className="home-footnote" aria-hidden={destinationOpen ? true : undefined}><span>JACXILABS / AI SYSTEMS, ENGINEERED</span><span>MADE FOR WHAT&apos;S NEXT</span></div>
-
-      {destinationOpen && activeDestination && (
-        <DestinationInterface destination={activeDestination} onReturn={returnToAtrium} />
-      )}
-
+      {destinationOpen && activeDestination && <DestinationInterface destination={activeDestination} onReturn={returnToAtrium} />}
       {(phase === "forward" || phase === "reverse") && <div className="travel-indicator" aria-live="polite"><span className="travel-indicator-line" />{phase === "forward" ? "CROSSING THRESHOLD" : "RETURNING TO BUILDING"}</div>}
     </main>
   );
