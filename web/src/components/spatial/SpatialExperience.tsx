@@ -501,7 +501,7 @@ export function SpatialExperience() {
           </nav>
 
           {(jxiaState === "GREETING" || jxiaState === "POINTING") && tipsEnabled && (
-            <div className="jx-observatory__greeting" role="status" aria-live="polite" aria-atomic="true">
+            <div className={`jx-observatory__greeting ${storyIndex > 0 ? "is-traveling" : ""}`} role="status" aria-live="polite" aria-atomic="true">
               <span>JXIA</span>
               <p>{jxiaGreeting}</p>
             </div>

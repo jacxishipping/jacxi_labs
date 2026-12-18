@@ -29,7 +29,7 @@ type Props = {
 
 type Vec3 = [number, number, number];
 
-function Strut({ from, to, radius = 0.035, color = "#85818a" }: { from: Vec3; to: Vec3; radius?: number; color?: string }) {
+function Strut({ from, to, radius = 0.035, color = "#a29784" }: { from: Vec3; to: Vec3; radius?: number; color?: string }) {
   const start = new THREE.Vector3(...from);
   const end = new THREE.Vector3(...to);
   const axis = end.clone().sub(start);
@@ -37,8 +37,8 @@ function Strut({ from, to, radius = 0.035, color = "#85818a" }: { from: Vec3; to
   const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize());
   return (
     <mesh position={position} quaternion={quaternion} castShadow>
-      <cylinderGeometry args={[radius, radius, axis.length(), 8]} />
-      <meshStandardMaterial color={color} metalness={0.3} roughness={0.45} />
+      <cylinderGeometry args={[radius, radius, axis.length(), 10]} />
+      <meshStandardMaterial color={color} metalness={0.48} roughness={0.3} />
     </mesh>
   );
 }
@@ -54,6 +54,9 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
         </mesh>
         <mesh position={[0, 1.62, focusZ]} castShadow>
           <torusGeometry args={[0.78, 0.075, 14, 64]} /><meshStandardMaterial color="#f1eee7" metalness={0.1} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 1.62, focusZ]} rotation={[1.08, 0.28, -0.34]} castShadow>
+          <torusGeometry args={[0.64, 0.026, 10, 56]} /><meshStandardMaterial color="#c6b79f" metalness={0.55} roughness={0.24} />
         </mesh>
         <mesh position={[0, 1.62, focusZ + 0.08]}>
           <torusGeometry args={[0.56, 0.026, 10, 64]} /><meshStandardMaterial color="#625bd5" emissive="#625bd5" emissiveIntensity={0.16} roughness={0.4} />
@@ -75,7 +78,7 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
     const edges: [number, number][] = [[0, 1], [1, 2], [1, 3], [1, 4], [0, 3], [2, 3]];
     return (
       <group>
-        <mesh position={[0, 0.2, focusZ]} castShadow receiveShadow><boxGeometry args={[1.9, 0.28, mobile ? 1.65 : 2.2]} /><meshStandardMaterial color="#b8b3aa" roughness={0.66} /></mesh>
+        <mesh position={[0, 0.2, focusZ]} castShadow receiveShadow><boxGeometry args={[1.9, 0.28, mobile ? 1.65 : 2.2]} /><meshStandardMaterial color="#c7bcaa" roughness={0.56} /></mesh>
         {edges.map(([a, b], edge) => <Strut key={`edge-${edge}`} from={nodes[a]} to={nodes[b]} radius={edge < 4 ? 0.034 : 0.022} color={edge === 1 ? "#77737e" : "#aaa59d"} />)}
         {nodes.map((point, node) => (
           <mesh key={`node-${node}`} position={point} castShadow>
@@ -97,9 +100,12 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
             <group key={`display-${item}`}>
               <mesh position={[x, 0.2, z]} castShadow><boxGeometry args={[0.66, 0.34, 0.62]} /><meshStandardMaterial color="#c2bdb4" roughness={0.62} /></mesh>
               <mesh position={[x, 0.86, z]} castShadow><boxGeometry args={[0.72, 1.02, 0.12]} /><meshStandardMaterial color="#716d77" metalness={0.27} roughness={0.38} /></mesh>
-              <mesh position={[x, 0.86, z + 0.067]}><boxGeometry args={[0.55, 0.72, 0.018]} /><meshStandardMaterial color="#e9e6de" roughness={0.44} /></mesh>
+              <mesh position={[x, 0.86, z + 0.067]}><boxGeometry args={[0.55, 0.72, 0.018]} /><meshStandardMaterial color="#e9e3d8" roughness={0.38} /></mesh>
               <mesh position={[x, 1.22, z + 0.082]}><boxGeometry args={[0.31, 0.025, 0.012]} /><meshBasicMaterial color="#625bd5" /></mesh>
-              <mesh position={[x - 0.16, 0.55, z + 0.083]}><boxGeometry args={[0.08, 0.08, 0.015]} /><meshBasicMaterial color="#77727f" /></mesh>
+              <mesh position={[x - 0.16, 0.55, z + 0.083]}><boxGeometry args={[0.08, 0.08, 0.015]} /><meshBasicMaterial color="#80796d" /></mesh>
+              <mesh position={[x - 0.04, 0.92, z + 0.084]}><boxGeometry args={[0.34, 0.016, 0.008]} /><meshBasicMaterial color="#918b80" /></mesh>
+              <mesh position={[x + 0.06, 0.76, z + 0.084]}><boxGeometry args={[0.23, 0.018, 0.008]} /><meshBasicMaterial color="#625bd5" transparent opacity={0.75} /></mesh>
+              <mesh position={[x - 0.08, 0.64, z + 0.084]}><boxGeometry args={[0.16, 0.014, 0.008]} /><meshBasicMaterial color="#b2aa9d" /></mesh>
             </group>
           );
         })}
@@ -117,14 +123,16 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
             <mesh position={[x, 1.26, focusZ + 0.29]}><boxGeometry args={[0.61, 2.17, 0.028]} /><meshStandardMaterial color="#d9d6ce" roughness={0.5} /></mesh>
             {[0.48, 0.89, 1.3, 1.71, 2.12].map((y, shelf) => (
               <group key={`shelf-${shelf}`}>
-                <mesh position={[x, y, focusZ + 0.32]}><boxGeometry args={[0.56, 0.17, 0.035]} /><meshStandardMaterial color={shelf === 2 && rack === 0 ? "#8a8691" : "#aaa59e"} metalness={0.12} roughness={0.4} /></mesh>
-                <mesh position={[x - 0.2, y, focusZ + 0.35]}><boxGeometry args={[0.026, 0.055, 0.012]} /><meshBasicMaterial color="#625bd5" /></mesh>
+                <mesh position={[x, y, focusZ + 0.32]}><boxGeometry args={[0.56, 0.17, 0.035]} /><meshStandardMaterial color={shelf === 2 && rack === 0 ? "#8a8378" : "#b7ad9f"} metalness={0.22} roughness={0.34} /></mesh>
+                <mesh position={[x, y, focusZ + 0.355]}><boxGeometry args={[0.5, 0.11, 0.045]} /><meshStandardMaterial color="#303139" metalness={0.32} roughness={0.34} /></mesh>
+                <mesh position={[x - 0.2, y, focusZ + 0.382]}><boxGeometry args={[0.022, 0.022, 0.008]} /><meshBasicMaterial color="#625bd5" /></mesh>
+                <mesh position={[x + 0.1, y, focusZ + 0.382]}><boxGeometry args={[0.18, 0.012, 0.008]} /><meshBasicMaterial color="#b6ad9e" /></mesh>
               </group>
             ))}
           </group>
         ))}
         <mesh position={[0, 0.18, focusZ]} castShadow><boxGeometry args={[1.88, 0.3, mobile ? 1.75 : 2.05]} /><meshStandardMaterial color="#bdb8af" roughness={0.68} /></mesh>
-        <mesh position={[0, 2.63, focusZ - 0.12]}><boxGeometry args={[1.58, 0.06, 0.08]} /><meshStandardMaterial color="#625bd5" emissive="#625bd5" emissiveIntensity={0.12} /></mesh>
+        <mesh position={[0, 2.63, focusZ - 0.12]}><boxGeometry args={[1.12, 0.022, 0.04]} /><meshBasicMaterial color="#625bd5" transparent opacity={0.42} /></mesh>
       </group>
     );
   }
@@ -136,6 +144,8 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
         <mesh position={[0, 0.22, focusZ]} castShadow><cylinderGeometry args={[0.74, 0.88, 0.34, 10]} /><meshStandardMaterial color="#bdb8af" roughness={0.65} /></mesh>
         <mesh position={center} rotation={[0.16, 0, -0.18]} castShadow><torusGeometry args={[0.78, 0.09, 14, 64]} /><meshStandardMaterial color="#d9d5cc" metalness={0.17} roughness={0.32} /></mesh>
         <mesh position={[0, 1.86, focusZ + 0.07]} rotation={[0.16, 0, -0.18]}><torusGeometry args={[0.55, 0.035, 10, 56]} /><meshStandardMaterial color="#625bd5" metalness={0.22} roughness={0.32} /></mesh>
+        <mesh position={center} rotation={[1.06, 0.24, 0.6]} castShadow><torusGeometry args={[0.62, 0.032, 10, 56]} /><meshStandardMaterial color="#a89b86" metalness={0.56} roughness={0.25} /></mesh>
+        <mesh position={center} rotation={[-0.48, 0.92, 0.18]}><torusGeometry args={[0.48, 0.024, 10, 56]} /><meshStandardMaterial color="#d1c7b8" metalness={0.44} roughness={0.28} /></mesh>
         <mesh position={[0, 1.86, focusZ + 0.16]} castShadow><sphereGeometry args={[0.3, 28, 22]} /><meshStandardMaterial color="#8d8991" metalness={0.36} roughness={0.22} /></mesh>
         <Strut from={[0, 0.48, focusZ]} to={[-0.76, 0.08, focusZ + 0.34]} radius={0.045} color="#85818a" />
         <Strut from={[0, 0.48, focusZ]} to={[0.72, 0.08, focusZ + 0.35]} radius={0.045} color="#85818a" />
@@ -145,9 +155,19 @@ function RoomArtwork({ index, mobile }: { index: number; mobile: boolean }) {
   }
 
   const deskZ = mobile ? -1.08 : -2.74;
+  const noteZ = mobile ? -2.72 : -5.42;
   return (
     <group>
-      <mesh position={[0, 0.94, deskZ]} castShadow receiveShadow><boxGeometry args={[1.62, 0.14, 0.7]} /><meshStandardMaterial color="#b9b3aa" roughness={0.55} /></mesh>
+      <group position={[0, 2.32, noteZ]}>
+        <mesh position={[0, 0, -0.045]} castShadow><boxGeometry args={[1.44, 1.02, 0.075]} /><meshStandardMaterial color="#b9ad9d" metalness={0.12} roughness={0.5} /></mesh>
+        <mesh position={[0, 0, 0.005]}><boxGeometry args={[1.32, 0.9, 0.022]} /><meshStandardMaterial color="#f5f1e8" roughness={0.7} /></mesh>
+        <mesh position={[-0.42, 0.29, 0.025]}><boxGeometry args={[0.38, 0.035, 0.012]} /><meshBasicMaterial color="#625bd5" /></mesh>
+        <mesh position={[0.43, 0.29, 0.03]}><sphereGeometry args={[0.065, 16, 12]} /><meshStandardMaterial color="#b1a38e" metalness={0.42} roughness={0.28} /></mesh>
+        {[-0.02, -0.17, -0.32].map((y, line) => (
+          <mesh key={`field-note-line-${line}`} position={[-0.02, y, 0.025]}><boxGeometry args={[line === 0 ? 0.88 : 0.76, 0.016, 0.01]} /><meshStandardMaterial color={line === 0 ? "#837b70" : "#c4bcae"} roughness={0.82} /></mesh>
+        ))}
+      </group>
+      <mesh position={[0, 0.94, deskZ]} castShadow receiveShadow><boxGeometry args={[1.62, 0.14, 0.7]} /><meshStandardMaterial color="#cbbfae" roughness={0.48} /></mesh>
       {[-0.66, 0.66].map((x) => [-0.24, 0.24].map((offset) => (
         <mesh key={`desk-leg-${x}-${offset}`} position={[x, 0.48, deskZ + offset]} castShadow><boxGeometry args={[0.075, 0.84, 0.075]} /><meshStandardMaterial color="#7b7780" metalness={0.24} roughness={0.42} /></mesh>
       )))}
@@ -171,8 +191,8 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
   const roomHeight = mobile ? 3.42 : 3.82;
   const roomCenterZ = -roomDepth / 2 + 0.025;
   const backZ = -roomDepth + 0.07;
-  const frameColor = highlighted ? "#e7e3f5" : dark ? (index % 2 === 0 ? "#3b3c46" : "#34353e") : index % 2 === 0 ? "#cfcbc2" : "#c2beb5";
-  const roomWallColor = dark ? (index % 2 === 0 ? "#26272f" : "#22232b") : index % 2 === 0 ? "#dedbd3" : "#d7d4cc";
+  const frameColor = highlighted ? "#e9e0d2" : dark ? (index % 2 === 0 ? "#3b3c46" : "#34353e") : index % 2 === 0 ? "#d9cfbf" : "#d1c6b6";
+  const roomWallColor = dark ? (index % 2 === 0 ? "#26272f" : "#22232b") : index % 2 === 0 ? "#e6ddd1" : "#dfd5c8";
   const showLeftWall = !mobile;
   const showRightWall = !mobile;
   const select = (event: ThreeEvent<PointerEvent>) => {
@@ -189,7 +209,7 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
     setHovered(false);
     document.body.style.cursor = "default";
   };
-  const frameMaterial = <meshStandardMaterial color={frameColor} emissive={highlighted ? "#625bd5" : "#24232b"} emissiveIntensity={selected ? 0.14 : hovered ? 0.08 : 0.006} roughness={0.58} metalness={0.12} />;
+  const frameMaterial = <meshPhysicalMaterial color={frameColor} emissive={highlighted ? "#625bd5" : "#24232b"} emissiveIntensity={selected ? 0.1 : hovered ? 0.055 : 0.003} roughness={0.5} metalness={0.04} clearcoat={0.22} clearcoatRoughness={0.34} />;
 
   const numberTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -234,10 +254,10 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
     <group ref={groupRef} position={[x, 0, z]} onPointerOver={hoverOn} onPointerOut={hoverOff} onClick={select}>
       {/* A room, not a repeated doorway: stone floor, deep plaster walls, back panels, and a coffered ceiling. */}
       <mesh position={[0, -0.005, roomCenterZ]} receiveShadow>
-        <boxGeometry args={[2.52, 0.1, roomDepth]} /><meshStandardMaterial color={dark ? (index % 2 === 0 ? "#1d1e26" : "#1a1b23") : index % 2 === 0 ? "#e3dfd6" : "#dedad1"} roughness={0.82} />
+        <boxGeometry args={[2.52, 0.1, roomDepth]} /><meshStandardMaterial color={dark ? (index % 2 === 0 ? "#1d1e26" : "#1a1b23") : index % 2 === 0 ? "#e9e0d3" : "#e2d8cb"} roughness={0.82} />
       </mesh>
       <mesh position={[0, 0.052, roomCenterZ + 0.06]}>
-        <boxGeometry args={[2.34, 0.012, roomDepth - 0.25]} /><meshStandardMaterial color={dark ? "#2a2b34" : "#ebe8e1"} roughness={0.74} />
+        <boxGeometry args={[2.34, 0.012, roomDepth - 0.25]} /><meshStandardMaterial color={dark ? "#2a2b34" : "#f0e9de"} roughness={0.74} />
       </mesh>
       {showLeftWall && <mesh position={[-1.22, roomHeight / 2, roomCenterZ]} castShadow receiveShadow>
         <boxGeometry args={[0.12, roomHeight, roomDepth - 0.06]} /><meshStandardMaterial color={roomWallColor} roughness={0.78} />
@@ -249,45 +269,63 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
         <boxGeometry args={[2.56, roomHeight, 0.13]} /><meshStandardMaterial color={roomWallColor} roughness={0.76} />
       </mesh>}
       {!mobile && <mesh position={[0, roomHeight * 0.52, backZ + 0.075]}>
-        <boxGeometry args={[1.92, roomHeight * 0.67, 0.025]} /><meshStandardMaterial color={dark ? "#2c2d36" : "#e9e6de"} roughness={0.64} />
+        <boxGeometry args={[1.92, roomHeight * 0.67, 0.025]} /><meshStandardMaterial color={dark ? "#2c2d36" : "#efe8dd"} roughness={0.64} />
       </mesh>}
       <instancedMesh ref={ribsRef} args={[undefined, undefined, ribCount]} castShadow>
         <boxGeometry args={[2.38, 0.1, 0.1]} />
-        <meshStandardMaterial color={dark ? "#3a3b45" : "#c9c5bc"} roughness={0.6} metalness={0.06} />
+        <meshStandardMaterial color={dark ? "#3a3b45" : "#c9bead"} roughness={0.6} metalness={0.06} />
       </instancedMesh>
       {!mobile && [-1.04, 1.04].map((xSide) => (
         <group key={`wall-molding-${xSide}`}>
-          {[0.27, roomHeight - 0.3].map((y) => <mesh key={`molding-${xSide}-${y}`} position={[xSide, y, roomCenterZ]}><boxGeometry args={[0.018, 0.045, roomDepth - 0.3]} /><meshStandardMaterial color={dark ? "#41424c" : "#bdb8af"} roughness={0.55} /></mesh>)}
+          {[0.27, roomHeight - 0.3].map((y) => <mesh key={`molding-${xSide}-${y}`} position={[xSide, y, roomCenterZ]}><boxGeometry args={[0.018, 0.045, roomDepth - 0.3]} /><meshStandardMaterial color={dark ? "#41424c" : "#c5b9a8"} roughness={0.55} /></mesh>)}
         </group>
       ))}
       {!mobile && [0.1, roomHeight * 0.98].map((y, edge) => (
-        <mesh key={`back-molding-${edge}`} position={[0, y, backZ + 0.09]}><boxGeometry args={[1.96, 0.035, 0.035]} /><meshStandardMaterial color={dark ? "#42434d" : "#c7c3ba"} roughness={0.54} /></mesh>
+        <mesh key={`back-molding-${edge}`} position={[0, y, backZ + 0.09]}><boxGeometry args={[1.96, 0.035, 0.035]} /><meshStandardMaterial color={dark ? "#42434d" : "#cfc3b2"} roughness={0.54} /></mesh>
       ))}
       <mesh position={[0, 0.062, roomCenterZ]}>
         <boxGeometry args={[0.018, 0.012, roomDepth - 0.48]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.42 : hovered ? 0.27 : 0.11} />
       </mesh>
+      {/* Clear display glazing gives each threshold a gallery-window feel without hiding its exhibit. */}
+      <mesh position={[0, 1.86, 0.17]} renderOrder={2}>
+        <boxGeometry args={[1.82, 2.86, 0.018]} />
+        <meshPhysicalMaterial color={dark ? "#c8cbd3" : "#f3f2ed"} metalness={0.02} roughness={0.16} clearcoat={0.9} clearcoatRoughness={0.1} transparent opacity={dark ? 0.085 : 0.12} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0.48, 1.84, 0.185]} rotation={[0, 0, -0.08]}>
+        <boxGeometry args={[0.026, 2.56, 0.008]} /><meshBasicMaterial color="#fffdf8" transparent opacity={dark ? 0.13 : 0.28} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 3.36, -0.32]}>
+        <boxGeometry args={[1.42, 0.025, 0.035]} /><meshBasicMaterial color={dark ? "#cbc8e7" : "#fff0da"} transparent opacity={dark ? 0.38 : 0.82} />
+      </mesh>
       <RoomArtwork index={index} mobile={mobile} />
 
-      {/* Deeply layered stone portal with a proper plinth and cap, tuned per room. */}
-      <mesh position={[-0.98, 1.82, 0.02]} castShadow receiveShadow>
-        <boxGeometry args={[0.34, 3.64, 0.55]} />{frameMaterial}
+      {/* Slim fluted piers, stepped capitals and a shared lintel turn each opening into a gallery bay. */}
+      <mesh position={[-1.04, 1.82, 0.02]} castShadow receiveShadow>
+        <boxGeometry args={[0.26, 3.64, 0.56]} />{frameMaterial}
       </mesh>
-      <mesh position={[0.98, 1.82, 0.02]} castShadow receiveShadow>
-        <boxGeometry args={[0.34, 3.64, 0.55]} />{frameMaterial}
+      <mesh position={[1.04, 1.82, 0.02]} castShadow receiveShadow>
+        <boxGeometry args={[0.26, 3.64, 0.56]} />{frameMaterial}
       </mesh>
-      <mesh position={[-0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color={dark ? "#2f3039" : "#b8b3aa"} roughness={0.65} /></mesh>
-      <mesh position={[0.98, 0.18, 0.04]} castShadow><boxGeometry args={[0.5, 0.36, 0.69]} /><meshStandardMaterial color={dark ? "#2f3039" : "#b8b3aa"} roughness={0.65} /></mesh>
+      <mesh position={[-1.04, 0.18, 0.04]} castShadow><boxGeometry args={[0.42, 0.36, 0.7]} /><meshStandardMaterial color={dark ? "#2f3039" : "#c2b7a7"} roughness={0.62} /></mesh>
+      <mesh position={[1.04, 0.18, 0.04]} castShadow><boxGeometry args={[0.42, 0.36, 0.7]} /><meshStandardMaterial color={dark ? "#2f3039" : "#c2b7a7"} roughness={0.62} /></mesh>
+      {[-1.04, 1.04].map((column) => (
+        <group key={`pier-detail-${column}`}>
+          {[-0.065, 0.065].map((offset, groove) => <mesh key={`flute-${groove}`} position={[column + offset, 1.82, 0.311]}><boxGeometry args={[0.018, 2.72, 0.018]} /><meshStandardMaterial color={dark ? "#494a54" : groove === 0 ? "#c7bbaa" : "#eee7dc"} roughness={0.58} /></mesh>)}
+          <mesh position={[column, 0.39, 0.075]}><boxGeometry args={[0.36, 0.055, 0.72]} /><meshStandardMaterial color={dark ? "#41424b" : "#d8cebf"} roughness={0.5} /></mesh>
+          <mesh position={[column, 3.53, 0.075]}><boxGeometry args={[0.36, 0.12, 0.7]} /><meshStandardMaterial color={dark ? "#41424b" : "#e7dfd2"} roughness={0.48} /></mesh>
+        </group>
+      ))}
       <mesh position={[0, 3.74, 0.02]} castShadow receiveShadow>
-        <boxGeometry args={[2.52, 0.34, 0.65]} />{frameMaterial}
+        <boxGeometry args={[mobile ? 2.52 : 2.6, 0.34, 0.65]} />{frameMaterial}
       </mesh>
-      <mesh position={[0, 3.94, 0.02]} castShadow><boxGeometry args={[2.62, 0.08, 0.72]} /><meshStandardMaterial color={dark ? "#2b2c35" : "#e7e3db"} roughness={0.58} /></mesh>
-      <mesh position={[-0.78, 1.83, 0.305]}><boxGeometry args={[0.025, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.9 : hovered ? 0.55 : 0.25} /></mesh>
-      <mesh position={[0.78, 1.83, 0.305]}><boxGeometry args={[0.025, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.9 : hovered ? 0.55 : 0.25} /></mesh>
-      <mesh position={[0, 3.51, 0.35]}><boxGeometry args={[1.54, 0.022, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.82 : hovered ? 0.5 : 0.22} /></mesh>
-      <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color={dark ? "#33343d" : "#aaa69e"} roughness={0.68} metalness={0.08} /></mesh>
+      <mesh position={[0, 3.94, 0.02]} castShadow><boxGeometry args={[mobile ? 2.52 : 2.6, 0.08, 0.72]} /><meshStandardMaterial color={dark ? "#2b2c35" : "#ebe4d8"} roughness={0.5} /></mesh>
+      <mesh position={[-0.9, 1.83, 0.305]}><boxGeometry args={[0.018, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.84 : hovered ? 0.5 : 0.18} /></mesh>
+      <mesh position={[0.9, 1.83, 0.305]}><boxGeometry args={[0.018, 2.8, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.84 : hovered ? 0.5 : 0.18} /></mesh>
+      <mesh position={[0, 3.51, 0.35]}><boxGeometry args={[1.78, 0.018, 0.016]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.76 : hovered ? 0.42 : 0.16} /></mesh>
+      <mesh position={[0, 0.08, 0.52]} receiveShadow><boxGeometry args={[2.38, 0.16, 1.12]} /><meshStandardMaterial color={dark ? "#33343d" : "#c0b6a8"} roughness={0.62} metalness={0.04} /></mesh>
       <mesh position={[0, 0.18, 0.93]}><boxGeometry args={[0.72, 0.018, 0.018]} /><meshBasicMaterial color={highlighted ? "#625bd5" : "#77747d"} /></mesh>
-      <mesh position={[0, 4.12, 0.06]}>
-        <planeGeometry args={[0.62, 0.31]} />
+      <mesh position={[0, 3.74, 0.36]}>
+        <planeGeometry args={[0.48, 0.24]} />
         <meshBasicMaterial map={numberTexture} transparent toneMapped={false} depthWrite={false} />
       </mesh>
       {highlighted && <pointLight position={[0, 2.1, 0.9]} color="#746ee2" intensity={selected ? 0.48 : 0.22} distance={3.2} decay={2} />}
@@ -297,6 +335,9 @@ function Room({ index, x, z, mobile, dark, onSelect, disabled, selected, quietMo
 
 function Canopy({ mobile, dark, storyProgress }: { mobile: boolean; dark: boolean; storyProgress: MutableRefObject<number> }) {
   const group = useRef<THREE.Group>(null);
+  const canopyDepth = mobile ? 11.2 : 3.9;
+  const canopyZ = mobile ? -7.3 : -2.5;
+  const ribDepth = mobile ? 10.4 : 3.45;
   useFrame(() => {
     if (!group.current) return;
     const reveal = smooth01(clamp01((storyProgress.current - 0.025) / 0.19));
@@ -304,14 +345,22 @@ function Canopy({ mobile, dark, storyProgress }: { mobile: boolean; dark: boolea
   });
   return (
     <group ref={group}>
-      <mesh position={[0, 4.42, mobile ? -7.3 : -3.6]} castShadow receiveShadow>
-        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} />
-        <meshStandardMaterial color={dark ? "#24252d" : "#d3d0c8"} roughness={0.72} metalness={0.1} />
+      <mesh position={[0, 4.42, canopyZ]} castShadow receiveShadow>
+        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, canopyDepth]} />
+        <meshStandardMaterial color={dark ? "#24252d" : "#ddd3c4"} roughness={0.66} metalness={0.06} />
+      </mesh>
+      <mesh position={[0, 4.29, canopyZ]} castShadow>
+        <boxGeometry args={[mobile ? 6.34 : 18.05, 0.075, canopyDepth + 0.15]} />
+        <meshStandardMaterial color={dark ? "#30313a" : "#ece4d7"} roughness={0.48} metalness={0.04} />
+      </mesh>
+      <mesh position={[0, 4.235, canopyZ]}>
+        <boxGeometry args={[mobile ? 6.05 : 17.65, 0.018, canopyDepth - 0.2]} />
+        <meshBasicMaterial color={dark ? "#625bd5" : "#fff0d8"} transparent opacity={dark ? 0.26 : 0.72} />
       </mesh>
       {Array.from({ length: mobile ? 7 : 15 }, (_, i) => (
-        <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, mobile ? -7.3 : -3.6]} castShadow>
-          <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} />
-          <meshStandardMaterial color={dark ? "#35363f" : "#a19e97"} roughness={0.52} metalness={0.28} />
+        <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, canopyZ]} castShadow>
+          <boxGeometry args={[0.038, 0.12, ribDepth]} />
+          <meshStandardMaterial color={dark ? "#35363f" : "#b7aa96"} roughness={0.46} metalness={0.22} />
         </mesh>
       ))}
     </group>
@@ -324,7 +373,7 @@ function LightDrift({ base, quietMotion }: { base: number; quietMotion: boolean 
     if (!lightRef.current) return;
     lightRef.current.intensity = quietMotion ? base : base + Math.sin(state.clock.elapsedTime * 0.35) * base * 0.08;
   });
-  return <spotLight ref={lightRef} position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={base} distance={22} color="#b7b0ff" />;
+  return <spotLight ref={lightRef} position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={base} distance={22} color="#fff0dc" />;
 }
 
 function Motes({ quietMotion }: { quietMotion: boolean }) {
@@ -400,45 +449,45 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
   });
   return (
     <>
-      <color attach="background" args={[dark ? "#0f1015" : "#f2f1ec"]} />
-      <fog attach="fog" args={[dark ? "#0f1015" : "#f2f1ec", 20, 39]} />
+      <color attach="background" args={[dark ? "#0f1015" : "#f4f0e8"]} />
+      <fog attach="fog" args={[dark ? "#0f1015" : "#f4f0e8", 20, 39]} />
       <ambientLight intensity={dark ? 0.42 : 0.82} />
-      <hemisphereLight args={["#ffffff", dark ? "#33343d" : "#b6b0a4", dark ? 0.55 : 1.05]} />
-      <directionalLight position={[-5, 9, 7]} intensity={dark ? 0.8 : 1.65} color={dark ? "#cfd2ff" : "#fff9ed"} />
-      <LightDrift base={dark ? 7 : 9} quietMotion={quietMotion} />
+      <hemisphereLight args={["#fffaf3", dark ? "#33343d" : "#b9aa95", dark ? 0.55 : 0.96]} />
+      <directionalLight position={[-5, 9, 7]} intensity={dark ? 0.8 : 1.5} color={dark ? "#cfd2ff" : "#fff8ed"} />
+      <LightDrift base={dark ? 6.4 : 5.2} quietMotion={quietMotion} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]} receiveShadow>
         <planeGeometry args={[34, 34]} />
-        <meshStandardMaterial color={dark ? "#1a1b22" : "#e8e6df"} roughness={0.82} metalness={0.06} />
+        <meshStandardMaterial color={dark ? "#1a1b22" : "#ebe4d8"} roughness={0.78} metalness={0.04} />
       </mesh>
       {/* Fine inlaid floor seams provide scale and a quiet route through the installation. */}
       {Array.from({ length: 13 }, (_, i) => (
         <mesh key={`floor-seam-${i}`} position={[-15 + i * 2.5, 0.006, -3]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d0cdc5"} />
+          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d6cec2"} />
         </mesh>
       ))}
       {Array.from({ length: 9 }, (_, i) => (
         <mesh key={`cross-seam-${i}`} position={[0, 0.007, 6 - i * 2.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d0cdc5"} />
+          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color={dark ? "#2a2b34" : "#d6cec2"} />
         </mesh>
       ))}
       {/* The canopy rises once with the visitor's scroll to reveal the connected thresholds. */}
       <Canopy mobile={mobile} dark={dark} storyProgress={storyProgress} />
       <Motes quietMotion={quietMotion} />
       <mesh position={[0, 2.8, mobile ? -16.7 : -8.3]} receiveShadow>
-        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color={dark ? "#1c1d25" : "#e0ddd5"} roughness={0.78} metalness={0.06} />
+        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color={dark ? "#1c1d25" : "#e7dfd2"} roughness={0.78} metalness={0.04} />
       </mesh>
       {Array.from({ length: mobile ? 5 : 12 }, (_, i) => (
         <mesh key={`back-fin-${i}`} position={[mobile ? -2.4 + i * 1.2 : -8 + i * 1.45, 2.75, mobile ? -16.5 : -8.1]}>
-          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color={dark ? "#33343d" : "#b7b3aa"} roughness={0.68} metalness={0.18} />
+          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color={dark ? "#33343d" : "#c2b7a7"} roughness={0.6} metalness={0.14} />
         </mesh>
       ))}
       {/* The six rooms now carry the visual story; keep the atrium sightline open between them. */}
-      {/* JXIA stands in a portal gap as the atrium guide, inside this shared canvas. */}
+      {/* JXIA stands just inside the Contact bay, clear of its front piers. */}
       {!destinationSlug && (
         <group
           ref={guideRef}
-          position={mobile ? [0, 0.92, -2.3] : [5.2, 0.92, portalZ]}
-          scale={mobile ? 0.72 : 0.96}
+          position={mobile ? [0, 0.92, -2.3] : [6.2, 0.92, portalZ - 1.15]}
+          scale={mobile ? 0.72 : 0.68}
         >
           <Suspense fallback={null}>
             <JXIACharacter
@@ -489,7 +538,7 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
     ? { position: [0, 9, 11] as const, look: [0, 1.1, -6] as const }
     : { position: [-2.2, 8.4, 15] as const, look: [-2.2, 1.8, -3.4] as const }, [mobile]);
   const poses = useMemo(() => (mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number])).map(([x, z]) => ({
-    position: [x, mobile ? 2.35 : 2.05, mobile ? z + 2.65 : 3.5] as const,
+    position: [x, mobile ? 2.55 : 2.05, mobile ? z + 0.65 : 3.5] as const,
     look: [x, mobile ? 1.65 : 1.68, mobile ? z - 1.8 : -7.2] as const,
   })), [mobile]);
   const startPosition = useRef(new THREE.Vector3());
@@ -523,7 +572,7 @@ function CameraJourney({ phase, destinationSlug, quietMotion, storyProgress, onA
     } else {
       const index = destinations.findIndex((item) => item.slug === destinationSlug);
       const [x, z] = mobile ? mobilePortals[Math.max(0, index)] : [portalX[Math.max(0, index)], portalZ];
-      endPosition.current.set(x, 1.85, mobile ? z + 1.95 : 0.75);
+      endPosition.current.set(x, mobile ? 2.05 : 1.85, mobile ? z + 0.65 : 0.75);
       endLook.current.set(x, mobile ? 1.62 : 1.72, mobile ? z - 1.72 : -7.2);
     }
   }, [camera, destinationSlug, mobile, phase, startPose]);
