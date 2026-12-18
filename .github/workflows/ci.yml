@@ -1,0 +1,58 @@
+name: JXIA CI (run.cloud)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: runcloud
+    container: node:22
+    env:
+      RUNCLOUD_CPU: "2"
+      RUNCLOUD_MEMORY: "4096"
+      RUNCLOUD_PATHS: "web/**,blender/**,.github/workflows/ci.yml"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install web dependencies
+        working-directory: web
+        shell: sh
+        run: npm ci
+
+      - name: TypeScript typecheck
+        working-directory: web
+        shell: sh
+        run: npx tsc --noEmit
+
+      - name: Next.js production build
+        working-directory: web
+        shell: sh
+        run: npm run build
+
+      - name: Syntax-check Blender Python scripts
+        shell: sh
+        run: |
+          if command -v python3 >/dev/null 2>&1; then
+            python3 -m py_compile blender/*.py
+          else
+            echo "python3 not present in node:22 container; skipping py_compile"
+          fi
+
+      - name: Syntax-check shell scripts
+        shell: sh
+        run: |
+          for f in blender/optimize_glb.sh scripts/runcloud-blender.sh; do
+            if [ -f "$f" ]; then
+              if command -v bash >/dev/null 2>&1; then
+                bash -n "$f"
+              else
+                sh -n "$f"
+              fi
+            fi
+          done
