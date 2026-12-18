@@ -23,8 +23,8 @@ function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number;
   const [hovered, setHovered] = useState(false);
   const destination = destinations[index];
   const material = hovered
-    ? { color: "#454956", emissive: "#29264a" }
-    : { color: index % 2 === 0 ? "#282b34" : "#343741", emissive: "#090a0d" };
+    ? { color: "#e1def6", emissive: "#6862c7" }
+    : { color: index % 2 === 0 ? "#c9c5bc" : "#b9b5ac", emissive: "#24232b" };
   const select = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
     if (!disabled) onSelect(destination.slug);
@@ -37,7 +37,7 @@ function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number;
     setHovered(false);
     document.body.style.cursor = "default";
   };
-  const columnMaterial = <meshStandardMaterial {...material} roughness={0.56} metalness={0.46} />;
+  const columnMaterial = <meshStandardMaterial {...material} emissiveIntensity={hovered ? 0.12 : 0.015} roughness={0.72} metalness={0.16} />;
 
   return (
     <group position={[x, 0, z]} onPointerOver={hoverOn} onPointerOut={hoverOff} onClick={select}>
@@ -53,18 +53,18 @@ function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number;
       </mesh>
       <mesh position={[0, 0.08, 0.18]} receiveShadow>
         <boxGeometry args={[2.38, 0.16, 2.15]} />
-        <meshStandardMaterial color="#1e2027" roughness={0.62} metalness={0.24} />
+        <meshStandardMaterial color="#a6a299" roughness={0.7} metalness={0.12} />
       </mesh>
       {/* Each threshold carries one measured architectural variation. */}
-      {index === 0 && <mesh position={[-0.53, 2.05, 0.29]} castShadow><boxGeometry args={[0.035, 2.65, 0.035]} /><meshStandardMaterial color="#777b86" metalness={0.72} roughness={0.35} /></mesh>}
-      {index === 1 && <mesh position={[0, 2.2, -0.35]} castShadow><boxGeometry args={[1.12, 2.52, 0.11]} /><meshStandardMaterial color="#1b1d23" roughness={0.7} /></mesh>}
-      {index === 2 && <mesh position={[-0.25, 3.92, 0]} castShadow><boxGeometry args={[1.0, 0.11, 0.56]} /><meshStandardMaterial color="#555966" metalness={0.5} roughness={0.42} /></mesh>}
-      {index === 3 && <mesh position={[0.35, 1.75, 0.34]} castShadow><boxGeometry args={[0.035, 2.6, 0.035]} /><meshStandardMaterial color="#777b86" metalness={0.72} roughness={0.35} /></mesh>}
-      {index === 4 && <mesh position={[0, 0.32, -0.1]} castShadow><boxGeometry args={[1.25, 0.12, 0.44]} /><meshStandardMaterial color="#555966" metalness={0.5} roughness={0.42} /></mesh>}
-      {index === 5 && <mesh position={[0.06, 2.22, -0.38]} castShadow><boxGeometry args={[1.15, 2.44, 0.12]} /><meshStandardMaterial color="#1b1d23" roughness={0.7} /></mesh>}
+      {index === 0 && <mesh position={[-0.53, 2.05, 0.29]} castShadow><boxGeometry args={[0.035, 2.65, 0.035]} /><meshStandardMaterial color="#74717d" metalness={0.38} roughness={0.42} /></mesh>}
+      {index === 1 && <mesh position={[0, 2.2, -0.35]} castShadow><boxGeometry args={[1.12, 2.52, 0.11]} /><meshStandardMaterial color="#e5e2da" roughness={0.76} /></mesh>}
+      {index === 2 && <mesh position={[-0.25, 3.92, 0]} castShadow><boxGeometry args={[1.0, 0.11, 0.56]} /><meshStandardMaterial color="#777480" metalness={0.28} roughness={0.5} /></mesh>}
+      {index === 3 && <mesh position={[0.35, 1.75, 0.34]} castShadow><boxGeometry args={[0.035, 2.6, 0.035]} /><meshStandardMaterial color="#74717d" metalness={0.38} roughness={0.42} /></mesh>}
+      {index === 4 && <mesh position={[0, 0.32, -0.1]} castShadow><boxGeometry args={[1.25, 0.12, 0.44]} /><meshStandardMaterial color="#777480" metalness={0.28} roughness={0.5} /></mesh>}
+      {index === 5 && <mesh position={[0.06, 2.22, -0.38]} castShadow><boxGeometry args={[1.15, 2.44, 0.12]} /><meshStandardMaterial color="#e5e2da" roughness={0.76} /></mesh>}
       <mesh position={[0, 0.205, 0.88]}>
         <boxGeometry args={[0.7, 0.018, 0.018]} />
-        <meshBasicMaterial color={hovered ? "#8982ff" : "#575b66"} />
+        <meshBasicMaterial color={hovered ? "#625bd5" : "#77747d"} />
       </mesh>
     </group>
   );
@@ -76,54 +76,54 @@ function Architecture({ phase, destinationSlug, onSelect, onArrive }: Props) {
   const portalLayout = mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]);
   return (
     <>
-      <color attach="background" args={["#090a0d"]} />
-      <fog attach="fog" args={["#090a0d", 20, 39]} />
-      <ambientLight intensity={0.72} />
-      <hemisphereLight args={["#d7d9e4", "#16171b", 1.2]} />
-      <directionalLight position={[-5, 9, 7]} intensity={2.4} color="#e5e3dc" />
-      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={36} distance={24} color="#a9a5c5" />
+      <color attach="background" args={["#f2f1ec"]} />
+      <fog attach="fog" args={["#f2f1ec", 20, 39]} />
+      <ambientLight intensity={0.82} />
+      <hemisphereLight args={["#ffffff", "#b6b0a4", 1.05]} />
+      <directionalLight position={[-5, 9, 7]} intensity={1.65} color="#fff9ed" />
+      <spotLight position={[0, 8, -2]} angle={0.8} penumbra={0.76} intensity={18} distance={24} color="#d7d2ff" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, -2]} receiveShadow>
         <planeGeometry args={[34, 34]} />
-        <meshStandardMaterial color="#111217" roughness={0.48} metalness={0.42} />
+        <meshStandardMaterial color="#e8e6df" roughness={0.82} metalness={0.06} />
       </mesh>
       {/* Fine inlaid floor seams provide scale and a quiet route through the installation. */}
       {Array.from({ length: 13 }, (_, i) => (
         <mesh key={`floor-seam-${i}`} position={[-15 + i * 2.5, 0.006, -3]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color="#262832" />
+          <planeGeometry args={[0.012, 28]} /><meshBasicMaterial color="#d0cdc5" />
         </mesh>
       ))}
       {Array.from({ length: 9 }, (_, i) => (
         <mesh key={`cross-seam-${i}`} position={[0, 0.007, 6 - i * 2.8]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color="#22242c" />
+          <planeGeometry args={[32, 0.012]} /><meshBasicMaterial color="#d0cdc5" />
         </mesh>
       ))}
       {/* Continuous canopy and rear spine bind the six thresholds into one building. */}
       <mesh position={[0, 4.42, mobile ? -7.3 : -3.6]} castShadow receiveShadow>
-        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} /><meshStandardMaterial color="#17191f" roughness={0.58} metalness={0.32} />
+        <boxGeometry args={[mobile ? 6.2 : 17.8, 0.18, mobile ? 13.4 : 7.2]} /><meshStandardMaterial color="#d3d0c8" roughness={0.72} metalness={0.1} />
       </mesh>
       <mesh position={[0, 2.8, mobile ? -16.7 : -8.3]} receiveShadow>
-        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color="#121319" roughness={0.7} metalness={0.22} />
+        <boxGeometry args={[mobile ? 6.4 : 18, 5.6, 0.3]} /><meshStandardMaterial color="#e0ddd5" roughness={0.78} metalness={0.06} />
       </mesh>
       {Array.from({ length: mobile ? 5 : 12 }, (_, i) => (
         <mesh key={`back-fin-${i}`} position={[mobile ? -2.4 + i * 1.2 : -8 + i * 1.45, 2.75, mobile ? -16.5 : -8.1]}>
-          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color="#30323a" roughness={0.6} metalness={0.4} />
+          <boxGeometry args={[0.026, 4.7, 0.05]} /><meshStandardMaterial color="#b7b3aa" roughness={0.68} metalness={0.18} />
         </mesh>
       ))}
       {Array.from({ length: mobile ? 7 : 15 }, (_, i) => (
         <mesh key={`canopy-rib-${i}`} position={[mobile ? -2.8 + i * 0.93 : -8.4 + i * 1.2, 4.31, mobile ? -7.3 : -3.6]} castShadow>
-          <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} /><meshStandardMaterial color="#4b4e58" roughness={0.46} metalness={0.58} />
+          <boxGeometry args={[0.038, 0.12, mobile ? 12.5 : 6.55]} /><meshStandardMaterial color="#a19e97" roughness={0.52} metalness={0.28} />
         </mesh>
       ))}
       {/* Central basalt monolith: a quiet anchor behind the doorways, not a glowing orb. */}
       <group position={[0, 0, -5.65]}>
         <mesh position={[0, 1.56, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.92, 3.12, 0.48]} /><meshStandardMaterial color="#242731" roughness={0.34} metalness={0.5} />
+          <boxGeometry args={[0.92, 3.12, 0.48]} /><meshStandardMaterial color="#66636d" roughness={0.42} metalness={0.28} />
         </mesh>
         <mesh position={[0, 3.25, 0.02]}>
-          <boxGeometry args={[0.035, 0.035, 0.52]} /><meshBasicMaterial color="#747987" />
+          <boxGeometry args={[0.035, 0.035, 0.52]} /><meshBasicMaterial color="#625bd5" />
         </mesh>
         <mesh position={[0, 0.12, 0]}>
-          <boxGeometry args={[1.48, 0.24, 0.86]} /><meshStandardMaterial color="#3a3d46" roughness={0.48} metalness={0.55} />
+          <boxGeometry args={[1.48, 0.24, 0.86]} /><meshStandardMaterial color="#89858d" roughness={0.58} metalness={0.18} />
         </mesh>
       </group>
       {destinations.map((destination, index) => (
