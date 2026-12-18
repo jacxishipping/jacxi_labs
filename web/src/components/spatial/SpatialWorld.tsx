@@ -16,14 +16,17 @@ type JourneyPhase = "idle" | "forward" | "reverse" | "arrived";
 type Props = {
   phase: JourneyPhase;
   destinationSlug: string | null;
+  quietMotion: boolean;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
 };
 
-function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number; z: number; onSelect: (slug: string) => void; disabled: boolean }) {
+function Portal({ index, x, z, onSelect, disabled, selected, quietMotion }: { index: number; x: number; z: number; onSelect: (slug: string) => void; disabled: boolean; selected: boolean; quietMotion: boolean }) {
   const [hovered, setHovered] = useState(false);
+  const groupRef = useRef<THREE.Group>(null);
   const destination = destinations[index];
-  const material = hovered
+  const highlighted = hovered || selected;
+  const material = highlighted
     ? { color: "#e1def6", emissive: "#6862c7" }
     : { color: index % 2 === 0 ? "#c9c5bc" : "#b9b5ac", emissive: "#24232b" };
   const select = (event: ThreeEvent<PointerEvent>) => {
@@ -38,10 +41,17 @@ function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number;
     setHovered(false);
     document.body.style.cursor = "default";
   };
-  const columnMaterial = <meshStandardMaterial {...material} emissiveIntensity={hovered ? 0.12 : 0.015} roughness={0.72} metalness={0.16} />;
+  const columnMaterial = <meshStandardMaterial {...material} emissiveIntensity={selected ? 0.2 : hovered ? 0.12 : 0.015} roughness={0.72} metalness={0.16} />;
+
+  useFrame((_, rawDelta) => {
+    if (!groupRef.current) return;
+    const targetScale = quietMotion ? 1 : selected ? 1.014 : hovered ? 1.006 : 1;
+    const scale = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, Math.min(rawDelta, 0.05));
+    groupRef.current.scale.setScalar(scale);
+  });
 
   return (
-    <group position={[x, 0, z]} onPointerOver={hoverOn} onPointerOut={hoverOff} onClick={select}>
+    <group ref={groupRef} position={[x, 0, z]} onPointerOver={hoverOn} onPointerOut={hoverOff} onClick={select}>
       {/* A real threshold, not a floating panel: paired uprights, a lintel, and a deep stone sill. */}
       <mesh position={[-0.83, 1.72, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.28 + (index % 3) * 0.08, 3.44, 0.52]} />{columnMaterial}
@@ -63,15 +73,19 @@ function Portal({ index, x, z, onSelect, disabled }: { index: number; x: number;
       {index === 3 && <mesh position={[0.35, 1.75, 0.34]} castShadow><boxGeometry args={[0.035, 2.6, 0.035]} /><meshStandardMaterial color="#74717d" metalness={0.38} roughness={0.42} /></mesh>}
       {index === 4 && <mesh position={[0, 0.32, -0.1]} castShadow><boxGeometry args={[1.25, 0.12, 0.44]} /><meshStandardMaterial color="#777480" metalness={0.28} roughness={0.5} /></mesh>}
       {index === 5 && <mesh position={[0.06, 2.22, -0.38]} castShadow><boxGeometry args={[1.15, 2.44, 0.12]} /><meshStandardMaterial color="#e5e2da" roughness={0.76} /></mesh>}
+      <mesh position={[-0.66, 1.76, 0.267]}><boxGeometry args={[0.018, 2.66, 0.014]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.88 : hovered ? 0.5 : 0.12} /></mesh>
+      <mesh position={[0.66, 1.76, 0.267]}><boxGeometry args={[0.018, 2.66, 0.014]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.88 : hovered ? 0.5 : 0.12} /></mesh>
+      <mesh position={[0, 3.28, 0.377]}><boxGeometry args={[1.25, 0.018, 0.014]} /><meshBasicMaterial color="#625bd5" transparent opacity={selected ? 0.88 : hovered ? 0.5 : 0.12} /></mesh>
+      {highlighted && <pointLight position={[0, 2.1, 1.15]} color="#746ee2" intensity={selected ? 0.65 : 0.25} distance={3.4} decay={2} />}
       <mesh position={[0, 0.205, 0.88]}>
         <boxGeometry args={[0.7, 0.018, 0.018]} />
-        <meshBasicMaterial color={hovered ? "#625bd5" : "#77747d"} />
+        <meshBasicMaterial color={highlighted ? "#625bd5" : "#77747d"} />
       </mesh>
     </group>
   );
 }
 
-function Architecture({ phase, destinationSlug, onSelect, onArrive }: Props) {
+function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive }: Props) {
   const viewport = useThree((state) => state.size);
   const mobile = viewport.width <= 760;
   const portalLayout = mobile ? mobilePortals : portalX.map((x) => [x, portalZ] as [number, number]);
@@ -139,22 +153,23 @@ function Architecture({ phase, destinationSlug, onSelect, onArrive }: Props) {
         </group>
       )}
       {destinations.map((destination, index) => (
-        <Portal key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} onSelect={onSelect} disabled={phase !== "idle"} />
+        <Portal key={destination.slug} index={index} x={portalLayout[index][0]} z={portalLayout[index][1]} onSelect={onSelect} disabled={phase !== "idle"} selected={destinationSlug === destination.slug} quietMotion={quietMotion} />
       ))}
-      <CameraJourney phase={phase} destinationSlug={destinationSlug} onArrive={onArrive} />
+      <CameraJourney phase={phase} destinationSlug={destinationSlug} quietMotion={quietMotion} onArrive={onArrive} />
     </>
   );
 }
 
-function CameraJourney({ phase, destinationSlug, onArrive }: Pick<Props, "phase" | "destinationSlug" | "onArrive">) {
+function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<Props, "phase" | "destinationSlug" | "quietMotion" | "onArrive">) {
   const { camera } = useThree();
   const viewport = useThree((state) => state.size);
+  const pointer = useThree((state) => state.pointer);
   const mobile = viewport.width <= 760;
   const startPosition = useRef(new THREE.Vector3());
   const endPosition = useRef(new THREE.Vector3());
   const startLook = useRef(new THREE.Vector3());
   const endLook = useRef(new THREE.Vector3());
-  const elapsed = useRef(1.6);
+  const elapsed = useRef(1.85);
   const arrived = useRef(false);
   const priorPhase = useRef<JourneyPhase>("idle");
   const arriveRef = useRef(onArrive);
@@ -186,21 +201,37 @@ function CameraJourney({ phase, destinationSlug, onArrive }: Pick<Props, "phase"
       camera.position.set(0, 2.65, 13);
       camera.lookAt(0, 1.48, -1.8);
     }
-  }, [camera, phase]);
+  }, [camera, phase, quietMotion]);
 
-  useFrame((_, delta) => {
-    if ((phase !== "forward" && phase !== "reverse") || elapsed.current >= 1.6) return;
-    elapsed.current = Math.min(1.6, elapsed.current + Math.min(delta, 0.05));
-    const t = elapsed.current / 1.6;
-    // Smoothstep gives the journey a measured acceleration and settling, while
-    // camera position travels continuously through the selected threshold.
-    const eased = t * t * (3 - 2 * t);
-    camera.position.lerpVectors(startPosition.current, endPosition.current, eased);
-    const look = startLook.current.clone().lerp(endLook.current, eased);
-    camera.lookAt(look);
-    if (t >= 1 && !arrived.current) {
-      arrived.current = true;
-      arriveRef.current(phase);
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    if ((phase === "forward" || phase === "reverse") && elapsed.current < 1.85) {
+      elapsed.current = Math.min(1.85, elapsed.current + delta);
+      const t = elapsed.current / 1.85;
+      const eased = t * t * t * (t * (t * 6 - 15) + 10);
+      const arc = Math.sin(Math.PI * t);
+      camera.position.lerpVectors(startPosition.current, endPosition.current, eased);
+      const direction = Math.sign(endPosition.current.x - startPosition.current.x) || (phase === "forward" ? 1 : -1);
+      camera.position.x += direction * arc * (mobile ? 0.12 : 0.24);
+      camera.position.y += arc * 0.14;
+      camera.position.z -= arc * 0.34;
+      const look = startLook.current.clone().lerp(endLook.current, eased);
+      look.y += arc * 0.08;
+      camera.lookAt(look);
+      if (t >= 1 && !arrived.current) {
+        arrived.current = true;
+        arriveRef.current(phase);
+      }
+      return;
+    }
+
+    if (phase === "idle" && !quietMotion && !mobile) {
+      const targetX = pointer.x * 0.18;
+      const targetY = 2.65 + pointer.y * 0.075;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX, 3.2, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, 3.2, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, 13, 3.2, delta);
+      camera.lookAt(pointer.x * 0.12, 1.48 + pointer.y * 0.035, -1.8);
     }
   });
   return null;

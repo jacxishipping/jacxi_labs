@@ -11,6 +11,7 @@ type JourneyPhase = "idle" | "forward" | "reverse" | "arrived";
 type SceneProps = {
   phase: JourneyPhase;
   destinationSlug: string | null;
+  quietMotion: boolean;
   onSelect: (slug: string) => void;
   onArrive: (phase: JourneyPhase) => void;
 };
@@ -156,7 +157,7 @@ export function SpatialExperience() {
         {destinations.map((item, index) => <div key={item.slug} className={`fallback-portal portal-${index + 1}`} />)}
         <div className="fallback-spine" />
       </div>
-      {webgl && !textFirst && <div className="spatial-canvas" aria-hidden="true"><SpatialWorld phase={phase} destinationSlug={selectedSlug} onSelect={begin} onArrive={onArrive} /></div>}
+      {webgl && !textFirst && <div className="spatial-canvas" aria-hidden="true"><SpatialWorld phase={phase} destinationSlug={selectedSlug} quietMotion={quietMode} onSelect={begin} onArrive={onArrive} /></div>}
 
       <header className="spatial-header" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
         <a className="wordmark" href="/" aria-label="jacxiLabs home">
