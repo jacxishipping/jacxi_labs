@@ -45,6 +45,10 @@ export function JXIAAnimationController({
   const gazeOffsetRef = useRef(new THREE.Quaternion());
   const inverseGazeRef = useRef(new THREE.Quaternion());
   const gazeEulerRef = useRef(new THREE.Euler());
+  const rootBaseRef = useRef<{ y: number; z: number } | null>(null);
+  const ringOffsetRef = useRef(new THREE.Quaternion());
+  const inverseRingOffsetRef = useRef(new THREE.Quaternion());
+  const ringSpinRef = useRef(0);
 
   // Crossfade GLB NLA clips cleanly
   useEffect(() => {
@@ -67,15 +71,40 @@ export function JXIAAnimationController({
     currentActionRef.current = nextAction;
   }, [activeClip, mixer, actions]);
 
+  useEffect(() => {
+    const root = refs.root.current;
+    if (root) rootBaseRef.current = { y: root.position.y, z: root.rotation.z };
+  }, [compact, refs.root]);
+
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const { state, clip, pointer, reducedMotion } = useJXIAStore.getState();
+    clockRef.current += reducedMotion ? dt * 0.18 : dt;
+    const t = clockRef.current;
 
     if (mixer) {
+      const root = refs.root.current;
+      const ring = refs.ring.current;
       // Remove the prior additive offset first: a held mixer pose may not rewrite its quaternion every frame.
       if (glbHead) glbHead.quaternion.multiply(inverseGazeRef.current.copy(gazeOffsetRef.current).invert());
+      if (ring) ring.quaternion.multiply(inverseRingOffsetRef.current.copy(ringOffsetRef.current).invert());
       // Reduced motion keeps a near-static pose instead of continuing full ambient animation.
       mixer.update(reducedMotion ? dt * 0.05 : dt);
+      if (root) {
+        rootBaseRef.current ??= { y: root.position.y, z: root.rotation.z };
+        const base = rootBaseRef.current;
+        const float = reducedMotion ? 0 : clip === "greeting_wave" ? Math.sin(t * 5.2) * 0.026 : clip === "idle_loop" ? Math.sin(t * 1.55) * 0.016 : 0;
+        const sway = reducedMotion ? 0 : clip === "greeting_wave" ? Math.sin(t * 4.3) * 0.035 : clip === "idle_loop" ? Math.sin(t * 0.82) * 0.012 : 0;
+        root.position.y = base.y + float;
+        root.rotation.z = base.z + sway;
+      }
+      if (ring) {
+        const spinRate = reducedMotion ? 0 : clip === "greeting_wave" ? 0.24 : clip === "idle_loop" ? 0.08 : 0.12;
+        ringSpinRef.current += dt * spinRate;
+        gazeEulerRef.current.set(0, 0, ringSpinRef.current, "XYZ");
+        ringOffsetRef.current.setFromEuler(gazeEulerRef.current);
+        ring.quaternion.multiply(ringOffsetRef.current);
+      }
       if (glbHead) {
         const targetX = reducedMotion || state === "SLEEPING" ? 0 : -THREE.MathUtils.clamp(pointer.y, -1, 1) * 0.12;
         const targetY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * (compact ? 0.12 : 0.22);
@@ -88,8 +117,6 @@ export function JXIAAnimationController({
       return;
     }
 
-    clockRef.current += reducedMotion ? dt * 0.18 : dt;
-    const t = clockRef.current;
     const damp = 1 - Math.exp(-7.5 * dt);
 
     const root = refs.root.current;
@@ -105,6 +132,7 @@ export function JXIAAnimationController({
     let bodyY = Math.sin(t * 1.9) * (reducedMotion ? 0.008 : 0.032);
     let bodyRotY = reducedMotion ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * (compact ? 0.12 : 0.18);
     let bodyRotX = 0;
+    let bodyRotZ = reducedMotion ? 0 : Math.sin(t * 1.25) * 0.01;
 
     let headRotX = reducedMotion ? 0 : -THREE.MathUtils.clamp(pointer.y, -1, 1) * 0.12;
     let headRotY = reducedMotion ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * 0.22;
@@ -125,6 +153,8 @@ export function JXIAAnimationController({
         armRRotX = -0.25;
         headRotZ = 0.12;
         bodyY = Math.abs(Math.sin(t * 4.0)) * 0.05;
+        bodyRotY = Math.sin(t * 2.2) * 0.075;
+        bodyRotZ = reducedMotion ? 0 : Math.sin(t * 4.6) * 0.032;
         break;
       case "happy_bounce":
         bodyY = Math.abs(Math.sin(t * 6.4)) * 0.12;
@@ -196,6 +226,7 @@ export function JXIAAnimationController({
     body.position.y += (bodyY - body.position.y) * damp;
     body.rotation.y += (bodyRotY - body.rotation.y) * damp;
     body.rotation.x += (bodyRotX - body.rotation.x) * damp;
+    body.rotation.z += (bodyRotZ - body.rotation.z) * damp;
 
     head.rotation.x += (headRotX - head.rotation.x) * damp;
     head.rotation.y += (headRotY - head.rotation.y) * damp;

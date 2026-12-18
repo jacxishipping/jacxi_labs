@@ -11,6 +11,8 @@ export interface ExpressionRefs {
   lidL: React.RefObject<THREE.Object3D | null>;
   lidR: React.RefObject<THREE.Object3D | null>;
   gltfRoot?: React.RefObject<THREE.Object3D | null>;
+  ring?: React.RefObject<THREE.Mesh | null>;
+  chest?: React.RefObject<THREE.Mesh | null>;
 }
 
 interface ExpressionProfile {
@@ -22,6 +24,8 @@ interface ExpressionProfile {
   lidY: number;
   emissiveIntensity: number;
 }
+
+type BaseNode = { quaternion: THREE.Quaternion; scale: THREE.Vector3; position: THREE.Vector3 };
 
 const EXPRESSION_PROFILES: Record<JXIAExpression, ExpressionProfile> = {
   Neutral:   { scaleX: 1.0,  scaleY: 1.0,  offsetY: 0.0,   tiltL: 0.0,   tiltR: 0.0,   lidY: 0.056, emissiveIntensity: 1.35 },
@@ -37,8 +41,8 @@ const EXPRESSION_PROFILES: Record<JXIAExpression, ExpressionProfile> = {
 
 /**
  * JXIAExpressionController
- * Drives smooth morph/shape-key blending (for GLB) or procedural eye/eyelid
- * transforms (for fallback), plus independent pointer eye tracking and blinking.
+ * Blends expressions across the GLB and procedural rigs, then layers in natural
+ * gaze, blinking, and state-aware light from the eyes, chest emblem, and ring.
  */
 export function JXIAExpressionController({
   refs,
@@ -50,22 +54,22 @@ export function JXIAExpressionController({
   const blinkTimer = useRef(2.8);
   const blinkPhase = useRef(0);
   const isBlinking = useRef(false);
-
   const smoothState = useRef<ExpressionProfile>({ ...EXPRESSION_PROFILES.Neutral });
   const smoothLook = useRef({ x: 0, y: 0 });
   const saccade = useRef({ x: 0, y: 0, next: 2.2 });
-  const baseNodes = useRef(new WeakMap<THREE.Object3D, { quaternion: THREE.Quaternion; scale: THREE.Vector3 }>());
+  const baseNodes = useRef(new WeakMap<THREE.Object3D, BaseNode>());
+  const baseEmissive = useRef(new WeakMap<THREE.Material, number>());
   const morphCache = useRef<{ root: THREE.Object3D | null; meshes: THREE.Mesh[] }>({ root: null, meshes: [] });
+  const smoothGlow = useRef(1);
   const scratchEuler = useRef(new THREE.Euler());
   const scratchQuaternion = useRef(new THREE.Quaternion());
 
-  useFrame((_, rawDelta) => {
+  useFrame((frame, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const { expression, pointer, state, reducedMotion } = useJXIAStore.getState();
     const target = EXPRESSION_PROFILES[expression] ?? EXPRESSION_PROFILES.Neutral;
     const damp = 1 - Math.exp(-8 * dt);
 
-    // Smooth expression interpolation
     const s = smoothState.current;
     s.scaleX += (target.scaleX - s.scaleX) * damp;
     s.scaleY += (target.scaleY - s.scaleY) * damp;
@@ -75,7 +79,6 @@ export function JXIAExpressionController({
     s.lidY += (target.lidY - s.lidY) * damp;
     s.emissiveIntensity += (target.emissiveIntensity - s.emissiveIntensity) * damp;
 
-    // Independent blinking (suppressed when SLEEPING or reduced motion)
     let blinkScale = 1;
     if (state !== "SLEEPING" && !reducedMotion) {
       blinkTimer.current -= dt;
@@ -95,7 +98,6 @@ export function JXIAExpressionController({
       }
     }
 
-    // Small idle saccades keep the gaze alive when the pointer is still.
     if (state === "IDLE" && !reducedMotion) {
       saccade.current.next -= dt;
       if (saccade.current.next <= 0) {
@@ -108,7 +110,6 @@ export function JXIAExpressionController({
       saccade.current.y *= 1 - damp;
     }
 
-    // Smooth eye tracking clamped to natural angular bounds
     const lookGain = compact ? 0.022 : 0.036;
     const idleLook = state === "IDLE" && !reducedMotion;
     const targetLookX = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * lookGain + (idleLook ? saccade.current.x * lookGain : 0);
@@ -116,55 +117,86 @@ export function JXIAExpressionController({
     smoothLook.current.x += (targetLookX - smoothLook.current.x) * damp;
     smoothLook.current.y += (targetLookY - smoothLook.current.y) * damp;
 
-    const applyEye = (eye: THREE.Object3D | null, lid: THREE.Object3D | null, side: -1 | 1) => {
+    const pulse = reducedMotion ? 0 : Math.sin(frame.clock.elapsedTime * (state === "SLEEPING" ? 1.1 : 4.2));
+    const glowTarget = state === "GREETING" || state === "HAPPY"
+      ? 1.36 + pulse * 0.16
+      : state === "CURIOUS" || state === "LISTENING"
+        ? 1.16 + pulse * 0.05
+        : state === "THINKING" || state === "SLEEPING"
+          ? 0.72 + pulse * 0.035
+          : state === "POINTING" || state === "EXPLAINING"
+            ? 1.12 + pulse * 0.045
+            : 1 + pulse * 0.025;
+    smoothGlow.current += (glowTarget - smoothGlow.current) * damp;
+
+    const ensureBase = (node: THREE.Object3D): BaseNode => {
+      let base = baseNodes.current.get(node);
+      if (!base) {
+        base = { quaternion: node.quaternion.clone(), scale: node.scale.clone(), position: node.position.clone() };
+        baseNodes.current.set(node, base);
+      }
+      return base;
+    };
+
+    const setEmissive = (node: THREE.Object3D | null, intensity: number, multiplier = 1, relative = true) => {
+      const mesh = node as THREE.Mesh | null;
+      if (!mesh?.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        if (!("emissiveIntensity" in material)) continue;
+        let base = baseEmissive.current.get(material);
+        if (base === undefined) {
+          base = (material as THREE.MeshStandardMaterial).emissiveIntensity;
+          baseEmissive.current.set(material, base);
+        }
+        (material as THREE.MeshStandardMaterial).emissiveIntensity = relative ? base * intensity * multiplier : intensity * multiplier;
+      }
+    };
+
+    const applyProceduralEye = (eye: THREE.Object3D | null, lid: THREE.Object3D | null, side: -1 | 1) => {
       if (eye) {
-        const baseX = side * 0.112;
-        const baseY = 0.015;
-        eye.position.x = baseX + smoothLook.current.x;
-        eye.position.y = baseY + s.offsetY + smoothLook.current.y;
+        eye.position.x = side * 0.112 + smoothLook.current.x;
+        eye.position.y = 0.015 + s.offsetY + smoothLook.current.y;
         eye.scale.set(0.95 * s.scaleX, 1.28 * Math.max(0.12, s.scaleY * blinkScale), 0.38);
         eye.rotation.z = side < 0 ? s.tiltL : s.tiltR;
+        setEmissive(eye, s.emissiveIntensity, 1, false);
+      }
+      if (lid) lid.position.y = 0.015 + s.lidY - (1 - blinkScale) * 0.048;
+    };
 
-        if ((eye as THREE.Mesh).isMesh) {
-          const mat = (eye as THREE.Mesh).material as THREE.MeshStandardMaterial;
-          if (mat && "emissiveIntensity" in mat) {
-            mat.emissiveIntensity = s.emissiveIntensity;
-          }
-        }
-      }
-      if (lid) {
-        lid.position.y = 0.015 + s.lidY - (1 - blinkScale) * 0.048;
-      }
+    const applyGlbEye = (eye: THREE.Object3D | null, side: -1 | 1) => {
+      if (!eye) return;
+      const base = ensureBase(eye);
+      eye.position.set(base.position.x, base.position.y + s.offsetY * 0.45, base.position.z);
+      eye.scale.set(base.scale.x * s.scaleX, base.scale.y * Math.max(0.12, s.scaleY * blinkScale), base.scale.z);
+      scratchEuler.current.set(-smoothLook.current.y * 2.6, smoothLook.current.x * 2.6, side < 0 ? s.tiltL : s.tiltR, "XYZ");
+      scratchQuaternion.current.setFromEuler(scratchEuler.current);
+      eye.quaternion.copy(base.quaternion).multiply(scratchQuaternion.current);
+      setEmissive(eye, s.emissiveIntensity, 1, false);
+    };
+
+    const applyGlbLid = (lid: THREE.Object3D | null) => {
+      if (!lid) return;
+      const base = ensureBase(lid);
+      lid.position.set(base.position.x, base.position.y + (s.lidY - EXPRESSION_PROFILES.Neutral.lidY) * 0.45, base.position.z);
+      lid.scale.set(base.scale.x, base.scale.y * Math.max(0.08, blinkScale), base.scale.z);
+      lid.quaternion.copy(base.quaternion);
     };
 
     const glbRoot = refs.gltfRoot?.current;
     if (glbRoot) {
-      // Drive the GLB eyelid and eye bones instead of the procedural meshes.
-      const blink = Math.max(0.08, blinkScale);
-      const offsetNode = (node: THREE.Object3D | null, yaw?: number, pitch?: number, lidBlink?: number) => {
-        if (!node) return;
-        let base = baseNodes.current.get(node);
-        if (!base) {
-          base = { quaternion: node.quaternion.clone(), scale: node.scale.clone() };
-          baseNodes.current.set(node, base);
-        }
-        if (lidBlink !== undefined) node.scale.set(base.scale.x, base.scale.y * lidBlink, base.scale.z);
-        if (yaw !== undefined && pitch !== undefined) {
-          scratchEuler.current.set(pitch, yaw, 0, "XYZ");
-          scratchQuaternion.current.setFromEuler(scratchEuler.current);
-          node.quaternion.copy(base.quaternion).multiply(scratchQuaternion.current);
-        }
-      };
-      offsetNode(refs.lidL.current, undefined, undefined, blink);
-      offsetNode(refs.lidR.current, undefined, undefined, blink);
-      offsetNode(refs.eyeL.current, smoothLook.current.x * 2.6, -smoothLook.current.y * 2.6);
-      offsetNode(refs.eyeR.current, smoothLook.current.x * 2.6, -smoothLook.current.y * 2.6);
+      applyGlbEye(refs.eyeL.current, -1);
+      applyGlbEye(refs.eyeR.current, 1);
+      applyGlbLid(refs.lidL.current);
+      applyGlbLid(refs.lidR.current);
     } else {
-      applyEye(refs.eyeL.current, refs.lidL.current, -1);
-      applyEye(refs.eyeR.current, refs.lidR.current, 1);
+      applyProceduralEye(refs.eyeL.current, refs.lidL.current, -1);
+      applyProceduralEye(refs.eyeR.current, refs.lidR.current, 1);
     }
 
-    // Sync GLB morph targets, caching the morph meshes instead of traversing every frame.
+    setEmissive(refs.ring?.current ?? null, smoothGlow.current);
+    setEmissive(refs.chest?.current ?? null, smoothGlow.current, 1.12);
+
     if (glbRoot) {
       if (morphCache.current.root !== glbRoot) {
         const meshes: THREE.Mesh[] = [];

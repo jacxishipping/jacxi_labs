@@ -79,6 +79,7 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
   const armLRef = useRef<THREE.Group | null>(null);
   const armRRef = useRef<THREE.Group | null>(null);
   const ringRef = useRef<THREE.Mesh | null>(null);
+  const chestRef = useRef<THREE.Mesh | null>(null);
   const eyeLRef = useRef<THREE.Object3D | null>(null);
   const eyeRRef = useRef<THREE.Object3D | null>(null);
   const lidLRef = useRef<THREE.Object3D | null>(null);
@@ -98,6 +99,8 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
     eyeRRef.current = gltf.scene.getObjectByName("Eye_R") ?? null;
     lidLRef.current = gltf.scene.getObjectByName("Lid_L") ?? null;
     lidRRef.current = gltf.scene.getObjectByName("Lid_R") ?? null;
+    ringRef.current = (gltf.scene.getObjectByName("JXIA_Energy_Ring") as THREE.Mesh | undefined) ?? null;
+    chestRef.current = (gltf.scene.getObjectByName("JXIA_Chest_Emblem") as THREE.Mesh | undefined) ?? null;
   }, [gltf.scene]);
 
   useEffect(() => () => {
@@ -123,7 +126,7 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
         compact={compact}
       />
       <JXIAExpressionController
-        refs={{ eyeL: eyeLRef, eyeR: eyeRRef, lidL: lidLRef, lidR: lidRRef, gltfRoot: rootRef }}
+        refs={{ eyeL: eyeLRef, eyeR: eyeRRef, lidL: lidLRef, lidR: lidRRef, gltfRoot: rootRef, ring: ringRef, chest: chestRef }}
         compact={compact}
       />
     </group>
@@ -148,6 +151,7 @@ function JXIAProceduralCeramic({
   const armLRef = useRef<THREE.Group | null>(null);
   const armRRef = useRef<THREE.Group | null>(null);
   const ringRef = useRef<THREE.Mesh | null>(null);
+  const chestRef = useRef<THREE.Mesh | null>(null);
   const eyeLRef = useRef<THREE.Object3D | null>(null);
   const eyeRRef = useRef<THREE.Object3D | null>(null);
   const lidLRef = useRef<THREE.Object3D | null>(null);
@@ -200,7 +204,7 @@ function JXIAProceduralCeramic({
         </mesh>
 
         {/* Subtle geometric JX chest emblem */}
-        <mesh position={[0, 0.88, 0.205]} rotation={[0, 0, Math.PI * 0.25]} material={mats.indigo}>
+        <mesh ref={chestRef} position={[0, 0.88, 0.205]} rotation={[0, 0, Math.PI * 0.25]} material={mats.indigo}>
           <boxGeometry args={[0.056, 0.056, 0.014]} />
         </mesh>
 
@@ -295,7 +299,7 @@ function JXIAProceduralCeramic({
         compact={compact}
       />
       <JXIAExpressionController
-        refs={{ eyeL: eyeLRef, eyeR: eyeRRef, lidL: lidLRef, lidR: lidRRef }}
+        refs={{ eyeL: eyeLRef, eyeR: eyeRRef, lidL: lidLRef, lidR: lidRRef, ring: ringRef, chest: chestRef }}
         compact={compact}
       />
     </group>

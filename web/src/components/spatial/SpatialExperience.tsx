@@ -119,6 +119,16 @@ export function SpatialExperience() {
     });
     if (soundEnabled) playChime();
   }, [soundEnabled]);
+  const meetJXIA = useCallback(() => {
+    const store = useJXIAStore.getState();
+    if (store.state === "IDLE" || store.state === "SLEEPING") {
+      store.transition("CURIOUS", { force: true });
+    }
+  }, []);
+  const leaveJXIA = useCallback(() => {
+    const store = useJXIAStore.getState();
+    if (store.state === "CURIOUS") store.transition("IDLE", { force: true });
+  }, []);
 
   const changeTextFirst = useCallback((value: boolean) => {
     setTextFirst(value);
@@ -559,7 +569,9 @@ export function SpatialExperience() {
 
           <div className="jx-observatory__guide" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
             <div><span>MEET YOUR GUIDE</span><p>Explore the building with JXIA.</p></div>
-            <button type="button" onClick={sayHello}>{jxiaState === "GREETING" ? "JXIA is waving" : "Say hello"}<ArrowUpRight size={14} aria-hidden="true" /></button>
+            <button type="button" onMouseEnter={meetJXIA} onMouseLeave={leaveJXIA} onFocus={meetJXIA} onBlur={leaveJXIA} onClick={sayHello}>
+              {jxiaState === "GREETING" ? "JXIA is waving" : "Say hello"}<ArrowUpRight size={14} aria-hidden="true" />
+            </button>
           </div>
           {!destinationOpen && hintSlug && (
             <div className={`jx-observatory__field-note ${quietMode ? "is-quiet" : ""}`} aria-hidden="true">

@@ -188,7 +188,7 @@
 .spatial-home .jx-observatory__guide > div { border-left: 1px solid var(--home-line); padding-left: 11px; }
 .spatial-home .jx-observatory__guide > div > span, .spatial-home .jx-observatory__field-note > span { color: #55575d; font: 10px/1.3 "Courier New", ui-monospace, monospace; letter-spacing: .11em; }
 .spatial-home .jx-observatory__guide p { margin-top: 4px; color: #55575d; font-size: 11px; line-height: 1.35; }
-.spatial-home .jx-observatory__guide button { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--home-line); border-radius: 999px; background: rgba(250, 249, 245, .86); color: #393a40; font-size: 11px; cursor: pointer; }
+.spatial-home .jx-observatory__guide button { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--home-line); border-radius: 999px; background: rgba(250, 249, 245, .86); color: #393a40; font-size: 11px; cursor: pointer; }
 .spatial-home .jx-observatory__guide button:hover { border-color: var(--home-accent); color: var(--home-accent); }
 .spatial-home .jx-observatory__field-note { position: absolute; z-index: 4; right: clamp(24px, 6.5vw, 100px); bottom: calc(78px + env(safe-area-inset-bottom)); width: min(245px, 24vw); padding: 11px 0 0 13px; border-left: 1px solid var(--home-accent); }
 .spatial-home .jx-observatory__field-note p { margin-top: 5px; color: #44464c; font-size: 11px; line-height: 1.45; }
@@ -304,7 +304,7 @@
   .spatial-home .jx-observatory__guide { left: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); gap: 8px; }
   .spatial-home .jx-observatory__guide > div > span { font-size: 10px; }
   .spatial-home .jx-observatory__guide p { max-width: 150px; font-size: 10px; }
-  .spatial-home .jx-observatory__guide button { min-height: 42px; padding: 0 10px; font-size: 10px; }
+  .spatial-home .jx-observatory__guide button { min-height: 44px; padding: 0 10px; font-size: 10px; }
   .spatial-home .jx-observatory__field-note { display: none; }
   .spatial-home .jx-atlas { padding: 72px 20px 66px; }
   .spatial-home .jx-atlas__head { gap: 17px; padding-bottom: 26px; }

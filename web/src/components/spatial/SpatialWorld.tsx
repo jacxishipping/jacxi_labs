@@ -484,12 +484,12 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
         </mesh>
       ))}
       {/* The six rooms now carry the visual story; keep the atrium sightline open between them. */}
-      {/* JXIA stands just inside the Contact bay, clear of its front piers. */}
+      {/* JXIA stands in the foreground beside the Contact threshold, clear of the room facades. */}
       {!destinationSlug && (
         <group
           ref={guideRef}
-          position={mobile ? [0, 0.92, -2.3] : [6.2, 0.92, portalZ - 1.15]}
-          scale={mobile ? 0.72 : 0.68}
+          position={mobile ? [1.35, 0.92, 1.0] : [4.7, 0.92, 1.0]}
+          scale={mobile ? 0.95 : 1.08}
         >
           <Suspense fallback={null}>
             <JXIACharacter
@@ -517,7 +517,7 @@ function Architecture({ phase, destinationSlug, quietMotion, theme, storyProgres
         </group>
       )}
       {mobile && !destinationSlug && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -2.3]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.35, 0.012, 1.0]}>
           <circleGeometry args={[0.55, 32]} />
           <meshBasicMaterial color="#2b2a33" transparent opacity={0.14} depthWrite={false} />
         </mesh>
