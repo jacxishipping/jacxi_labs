@@ -5,6 +5,7 @@ import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { JXIACharacter } from "@/components/jxia/JXIACharacter";
 import { destinations } from "@/data/destinations";
+import { useJXIAStore } from "@/store/jxiaStore";
 
 const portalX = [-6.5, -3.9, -1.3, 1.3, 3.9, 6.5];
 const portalZ = -2.1;
@@ -148,7 +149,25 @@ function Architecture({ phase, destinationSlug, quietMotion, onSelect, onArrive 
           scale={mobile ? 0.42 : 0.64}
         >
           <Suspense fallback={null}>
-            <JXIACharacter compact={mobile} />
+            <JXIACharacter
+              compact={mobile}
+              onPointerOver={(event) => {
+                event.stopPropagation();
+                document.body.style.cursor = "pointer";
+                const store = useJXIAStore.getState();
+                if (store.state === "IDLE" || store.state === "SLEEPING") store.transition("CURIOUS", { force: true });
+              }}
+              onPointerOut={(event) => {
+                event.stopPropagation();
+                document.body.style.cursor = "default";
+                const store = useJXIAStore.getState();
+                if (store.state === "CURIOUS") store.transition("IDLE", { force: true });
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                useJXIAStore.getState().transition("GREETING", { force: true });
+              }}
+            />
           </Suspense>
         </group>
       )}
@@ -239,6 +258,22 @@ function CameraJourney({ phase, destinationSlug, quietMotion, onArrive }: Pick<P
 
 export function SpatialWorld(props: Props) {
   const compact = typeof window !== "undefined" && window.innerWidth <= 760;
+  useEffect(() => {
+    const setPointer = useJXIAStore.getState().setPointer;
+    const trackPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      setPointer((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+    };
+    const resetPointer = () => setPointer(0, 0);
+    window.addEventListener("pointermove", trackPointer, { passive: true });
+    window.addEventListener("blur", resetPointer);
+    return () => {
+      window.removeEventListener("pointermove", trackPointer);
+      window.removeEventListener("blur", resetPointer);
+      resetPointer();
+      document.body.style.cursor = "default";
+    };
+  }, []);
   return (
     <Canvas
       dpr={compact ? [1, 1.2] : [1, 1.65]}

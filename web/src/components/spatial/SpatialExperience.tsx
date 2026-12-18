@@ -41,6 +41,9 @@ export function SpatialExperience() {
   const selectedRef = useRef<string | null>(null);
   const previousDestinationOpen = useRef(false);
   const quietMode = reducedMotion || quietMotion;
+  const jxiaState = useJXIAStore((state) => state.state);
+  const jxiaGreeting = useJXIAStore((state) => state.greetingMessage);
+  const sayHello = useCallback(() => useJXIAStore.getState().transition("GREETING", { force: true }), []);
 
   useEffect(() => {
     setWebgl(hasWebGL());
@@ -182,6 +185,11 @@ export function SpatialExperience() {
         <div className="hero-actions">
           <a className="hero-primary" href="/solutions">Explore solutions <ArrowUpRight size={15} aria-hidden="true" /></a>
           <a className="hero-secondary" href="/contact">Contact <ArrowUpRight size={14} aria-hidden="true" /></a>
+          <button className="hero-jxia-action" type="button" onClick={sayHello}>
+            {jxiaState === "GREETING" ? "JXIA is waving" : "Say hello to JXIA"}
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </button>
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{jxiaState === "GREETING" ? jxiaGreeting : ""}</span>
         </div>
         <a className="pathfinder-prompt" href="/solutions#choose-your-path">Not sure where to start? Choose a path <ArrowUpRight size={12} aria-hidden="true" /></a>
         <div className="journey-note"><span className="journey-line" /><span>USE THE DESTINATION INDEX BELOW</span><ArrowDownRight size={15} strokeWidth={1.4} /></div>
@@ -224,7 +232,7 @@ export function SpatialExperience() {
       {!destinationOpen && (
         <aside className={`jxia-hint ${quietMode ? "is-quiet" : ""}`} aria-hidden="true">
           <span>JXIA / FIELD NOTE</span>
-          <p>{hintedDestination?.hint ?? "Focus or point to a destination for a short note."}</p>
+          <p>{hintedDestination?.hint ?? "Tap JXIA to say hello, or focus a destination for a short note."}</p>
         </aside>
       )}
 

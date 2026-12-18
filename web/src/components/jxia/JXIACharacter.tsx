@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { JXIAAnimationController } from "./JXIAAnimationController";
@@ -11,9 +12,9 @@ const MODEL_URL = "/models/jxia.glb";
 
 interface JXIACharacterProps {
   compact?: boolean;
-  onPointerOver?: () => void;
-  onPointerOut?: () => void;
-  onClick?: () => void;
+  onPointerOver?: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerOut?: (event: ThreeEvent<PointerEvent>) => void;
+  onClick?: (event: ThreeEvent<PointerEvent>) => void;
 }
 
 /**
