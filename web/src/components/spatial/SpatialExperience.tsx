@@ -89,6 +89,7 @@ export function SpatialExperience() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [tourPlaying, setTourPlaying] = useState(false);
   const [saveData, setSaveData] = useState(false);
+  const [motionPreferencesReady, setMotionPreferencesReady] = useState(false);
   const storyProgress = useRef(0);
   const storyRef = useRef<HTMLElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
@@ -167,6 +168,7 @@ export function SpatialExperience() {
       if (window.localStorage.getItem("jx.tips") === "0") setTipsEnabled(false);
       if (window.localStorage.getItem("jx.sound") === "1") setSoundEnabled(true);
     } catch {}
+    setMotionPreferencesReady(true);
   }, []);
 
   useEffect(() => {
@@ -443,7 +445,7 @@ export function SpatialExperience() {
   const statusLabel = webgl === false || sceneState === "failed" ? "3D unavailable · static view" : saveData ? "Data saver · static view" : sceneState === "slow" ? "3D is taking longer · static view" : "Preparing 3D · static view";
 
   return (
-    <main className={`spatial-home ${destinationOpen ? "is-destination" : ""} ${quietMode ? "quiet-motion" : ""} ${textFirst ? "text-first" : ""}`}>
+    <main className={`spatial-home ${motionPreferencesReady ? "motion-ready" : ""} ${destinationOpen ? "is-destination" : ""} ${quietMode ? "quiet-motion" : ""} ${textFirst ? "text-first" : ""}`}>
       <a className="skip-link" href="#jx-atlas-title">Skip the journey</a>
       <header className="spatial-header jx-header" aria-hidden={destinationOpen ? true : undefined} inert={destinationOpen || undefined}>
         <a className="wordmark" href="/" aria-label="jacxiLabs home">
