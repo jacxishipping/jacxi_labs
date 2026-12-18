@@ -75,7 +75,7 @@ export const JXIA_STATE_META: Record<JXIAState, StateMeta> = {
     clip: "listening_pose",
     expression: "Listening",
     priority: 4,
-    message: "Listening closely. Pick a quick cue in my panel.",
+    message: "Listening closely.",
   },
   EXPLAINING: {
     clip: "explaining_gesture",
@@ -111,14 +111,9 @@ interface JXIASlice {
   pointDirection: PointDirection;
   lastTransitionAt: number;
   pointer: { x: number; y: number };
-  scrolledPastHero: boolean;
-  companionOpen: boolean;
-  companionDismissed: boolean;
-  greetingVisible: boolean;
   greetingMessage: string;
   reducedMotion: boolean;
   glbAvailable: boolean;
-  activeSection: string;
 
   // Actions
   transition: (
@@ -132,17 +127,8 @@ interface JXIASlice {
     }
   ) => void;
   setPointer: (x: number, y: number) => void;
-  setScrolledPastHero: (value: boolean) => void;
-  setCompanionOpen: (value: boolean) => void;
-  toggleCompanionOpen: () => void;
-  dismissCompanion: () => void;
-  restoreCompanion: () => void;
-  setGreetingVisible: (value: boolean) => void;
   setReducedMotion: (value: boolean) => void;
   setGlbAvailable: (value: boolean) => void;
-  setActiveSection: (id: string) => void;
-  triggerPoint: (dir: PointDirection, message?: string) => void;
-  celebrate: () => void;
 }
 
 let returnToIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -161,14 +147,9 @@ export const useJXIAStore = create<JXIASlice>((set, get) => ({
   pointDirection: "right",
   lastTransitionAt: Date.now(),
   pointer: { x: 0, y: 0 },
-  scrolledPastHero: false,
-  companionOpen: false,
-  companionDismissed: false,
-  greetingVisible: true,
   greetingMessage: JXIA_STATE_META.GREETING.message,
   reducedMotion: false,
   glbAvailable: false,
-  activeSection: "hero",
 
   transition: (nextState, options = {}) => {
     const current = get();
@@ -222,36 +203,6 @@ export const useJXIAStore = create<JXIASlice>((set, get) => ({
   },
 
   setPointer: (x, y) => set({ pointer: { x, y } }),
-  setScrolledPastHero: (value) => set({ scrolledPastHero: value }),
-  setCompanionOpen: (value) => set({ companionOpen: value }),
-  toggleCompanionOpen: () => set((s) => ({ companionOpen: !s.companionOpen })),
-  dismissCompanion: () => set({ companionDismissed: true, companionOpen: false }),
-  restoreCompanion: () => set({ companionDismissed: false, greetingVisible: true }),
-  setGreetingVisible: (value) => set({ greetingVisible: value }),
   setReducedMotion: (value) => set({ reducedMotion: value }),
   setGlbAvailable: (value) => set({ glbAvailable: value }),
-  setActiveSection: (id) => set({ activeSection: id }),
-
-  triggerPoint: (dir, message) => {
-    get().transition("POINTING", {
-      force: true,
-      pointDirection: dir,
-      clip: dir === "left" ? "point_left" : "point_right",
-      expression: "Curious",
-      message:
-        message ??
-        (dir === "left"
-          ? "Highlighting architecture notes on the left."
-          : "Checking out interactive controls on the right."),
-    });
-  },
-
-  celebrate: () => {
-    get().transition("HAPPY", {
-      force: true,
-      clip: "success_dance",
-      expression: "Excited",
-      message: "Milestone reached! Smooth crossfade engaged.",
-    });
-  },
 }));

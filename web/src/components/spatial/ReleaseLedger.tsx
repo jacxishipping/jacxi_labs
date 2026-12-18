@@ -31,8 +31,8 @@ export function ReleaseLedger() {
                       {"note" in row && <small>{row.note}</small>}
                     </div>
                   ))}
-                  {"boundary" in record && <p className="jrl__boundary">{record.boundary}</p>}
                 </dl>
+                {"boundary" in record && <p className="jrl__boundary">{record.boundary}</p>}
 
                 <div className="jrl__links">
                   <a href={record.release} target="_blank" rel="noopener noreferrer">Official release <ExternalLink size={14} aria-hidden="true" /></a>

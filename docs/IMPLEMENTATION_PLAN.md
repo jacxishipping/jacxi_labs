@@ -11,9 +11,9 @@
 | **4** | Animation Authoring (11 NLA Clips) | `idle_loop`, `greeting_wave`, `happy_bounce`, `curious_tilt`, `thinking_pose`, `listening_pose`, `explaining_gesture`, `point_left`, `point_right`, `success_dance`, `sleep_loop` | **All 11 named clips exported** |
 | **5** | Look-Dev & Verification Sheets | `blender/render_sheets.py` — front/side/rear ortho, 3/4, expression, material, and pose sheets | **Front orthographic render reviewed; full reference sheet remains optional** |
 | **6** | GLB Export & Compression Pipeline | `blender/export_glb.py` + optional `blender/optimize_glb.sh` | **Official GLB included at `web/public/models/jxia.glb` (1,043,864 bytes); Draco unavailable in this Blender environment** |
-| **7** | Web App Core & Shared WebGL Canvas | Next.js App Router project, single global `<Canvas>` with Drei `<View>` anchors, Zustand store, GLB loader + procedural fallback | **Production build passed; included GLB rendered in the local production site** |
-| **8** | Interactive Controllers & State Machine | `JXIAController`, `JXIAAnimationController`, `JXIAExpressionController`, pointer/eye tracking, blinking, scroll pointing | **Exported animation and morph names match the controller’s expected names** |
-| **9** | Floating Companion, Panel & Accessibility | `JXIACompanion`, `JXIAGreeting`, `JXIAPanel`, reduced-motion support, WebGL error boundary, static poster fallback | **Built & verified** |
+| **7** | Web App Core & WebGL Canvas | Next.js App Router project, single `<Canvas>` in `SpatialWorld`, Zustand store, GLB loader + procedural fallback | **Production build passed; GLB served and parsed successfully** |
+| **8** | Interactive Controllers & State Machine | `JXIAAnimationController`, `JXIAExpressionController`, pointer/eye tracking, blinking, mascot state machine | **Exported animation and morph names match the controller’s expected names** |
+| **9** | Accessibility & Progressive Fallback | Reduced-motion and text-first modes, WebGL-aware fallback, keyboard destination handling | **Built & verified** |
 | **10** | Production Optimization & GPU QA | Real-device FPS profiling, bundle audit, KTX2 transcoder verification, Lighthouse accessibility pass | **Real-device GPU/performance profiling pending** |
 
 ---

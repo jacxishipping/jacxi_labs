@@ -1,8 +1,9 @@
 # JXIA Official 3D Mascot — Architecture
 
 **Project:** JXIA for JacxiLabs  
-**Repository:** `/working_dir/jxia-jacxilabs`  
-**Status Date:** 2026-12-17
+**Repository:** `jacxishipping/jacxi_labs`
+
+**Status Date:** 2026-12-18
 
 ## 1. Visual Identity & Design Tokens
 
@@ -21,50 +22,38 @@ Character silhouette: JXIA is a minimalist, friendly, non-human ceramic robot ma
 
 Multiple `<Canvas>` elements on a single page cause duplicate GPU contexts, duplicated shader compilation, duplicated GLB memory, and browser WebGL context-loss errors (especially on mobile Safari/Chrome).
 
-This project uses a **single global WebGL `<Canvas>`** managed by `JXIAController.tsx`:
+The site uses a **single WebGL `<Canvas>`** for the spatial home, mounted by `SpatialWorld.tsx` inside `SpatialExperience.tsx`:
 
 ```text
 +-------------------------------------------------------------------+
-|  Next.js App Router Page (app/page.tsx)                           |
+|  Next.js App Router Page (app/page.tsx)                            |
 |                                                                   |
-|  +---------------------------+  +------------------------------+  |
-|  | Hero Section              |  | Scrollable Feature Sections  |  |
-|  |  - JXIAHero.tsx           |  |  - data-jxia-state triggers  |  |
-|  |  - heroRef (DOM anchor)   |  |  - point_left / point_right  |  |
-|  +-------------+-------------+  +--------------+---------------+  |
-|                |                               |                  |
-|                v                               v                  |
-|        +-------+-------------------------------+-------+          |
-|        |   Zustand Store (src/store/jxiaStore.ts)      |          |
-|        |   - state, expression, pointer, scrollMode    |          |
-|        |   - companionOpen, dismissed, reducedMotion   |          |
-|        +-----------------------+-----------------------+          |
-|                                |                                  |
-|  +-----------------------------v-------------------------------+  |
-|  | JXIAController.tsx (Single Global <Canvas> + WebGL Error    |  |
-|  | Boundary, fixed inset-0 pointer-events-none z-30)           |  |
-|  |                                                             |  |
-|  |  - Drei <View track={heroRef}>       (Hero 40–50% viewport) |  |
-|  |  - Drei <View track={companionRef}>  (Floating ~80px badge) |  |
-|  |  - Shared scene asset loader (useGLTF or Procedural Ceramic |  |
-|  |    JXIA fallback — single geometry/material cache)          |  |
-|  |  - JXIAAnimationController.tsx (clip crossfading)           |  |
-|  |  - JXIAExpressionController.tsx (morph/shape key blending)  |  |
-|  +-------------------------------------------------------------+  |
+|  SpatialExperience.tsx                                            |
+|   - scroll progress -> storyProgress (camera, chapter, route ink)  |
+|   - HTML destination index, text-first and quiet-motion modes      |
+|   - destination overlay via history.pushState; Escape returns     |
 |                                                                   |
-|  +-------------------------------------------------------------+  |
-|  | JXIACompanion.tsx (Fixed bottom-right DOM anchor + controls)|  |
-|  |  - JXIAGreeting.tsx (contextual bubble)                     |  |
-|  |  - JXIAPanel.tsx (expandable drawer, no AI backend needed)  |  |
-|  +-------------------------------------------------------------+  |
+|  +-----------------------------+                                  |
+|  | SpatialWorld.tsx            |   single <Canvas>                |
+|  |  - six room dioramas        |   mounted only when WebGL2       |
+|  |  - CameraJourney            |   exists and text view is off    |
+|  |  - RouteTrace               |                                  |
+|  |  - JXIACharacter            |                                  |
+|  |    (GLB or procedural)      |                                  |
+|  +-----------------------------+                                  |
+|                                                                   |
+|  Zustand store (src/store/jxiaStore.ts)                            |
+|   - state, clip, expression, pointer, reducedMotion                |
 +-------------------------------------------------------------------+
 ```
 
 Why this architecture works:
-- **Zero duplicate WebGL contexts**: Exactly one `<Canvas>` lives for the entire session.
-- **Drei `<View>` scissoring**: `heroRef` and `companionRef` act as lightweight DOM tracking boxes. When scrolled past the hero, the Hero `<View>` gracefully exits the viewport while the Companion `<View>` scales smoothly into the bottom-right ~80px dock.
-- **Shared state & uninterrupted audio/animation clock**: Both views reflect the exact same Zustand store.
-- **Progressive fallback**: If `/public/models/jxia.glb` is absent (as it is prior to local Blender execution), `JXIACharacter.tsx` seamlessly renders the **Procedural Ceramic JXIA** built directly in Three.js with matching proportions, curved head ornaments, glossy faceplate, independent violet eyes with eyelids, floating JX energy ring, and articulated limbs.
+- **Zero duplicate WebGL contexts**: Exactly one `<Canvas>` exists on the page, and it is skipped entirely when `webgl2` is unavailable or text view is enabled; the `.scene-fallback` HTML layer remains as the visual base.
+- **Shared scene and mascot**: `JXIACharacter` renders inside the same Canvas as the rooms, sharing geometry, materials, and the render loop.
+- **Shared state**: The Canvas and the DOM interface reflect the same Zustand store.
+- **Progressive fallback**: `JXIACharacter.tsx` loads `public/models/jxia.glb` when present and otherwise renders the **Procedural Ceramic JXIA** built directly in Three.js with matching proportions, curved head ornaments, glossy faceplate, independent violet eyes with eyelids, floating JX energy ring, and articulated limbs.
+- **Static destination routes**: `app/[destination]/page.tsx` pre-renders the six destination pages; the same `DestinationInterface` component serves as the in-page overlay on `/` and as a standalone route.
+- **Bounded rendering**: The render loop pauses when the Canvas leaves the viewport or the tab is hidden.
 
 ---
 
@@ -75,19 +64,21 @@ Nine canonical states in `src/store/jxiaStore.ts`:
 | State | Default Clip | Default Expression | Expression Priority | Entry Triggers | Exit / Auto-Transition |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `IDLE` | `idle_loop` | `Neutral` | 1 | Default boot, after transient gestures finish | Remains until triggered |
-| `GREETING` | `greeting_wave` | `Happy` | 5 | Initial mount (once), clicking companion greeting | Auto-returns to `IDLE` after 2.6s |
-| `CURIOUS` | `curious_tilt` | `Curious` | 3 | Hero hover, hovering interactive cards | Returns to `IDLE` on mouse leave |
+| `GREETING` | `greeting_wave` | `Happy` | 5 | "Say hello" guide button, clicking the mascot | Auto-returns to `IDLE` after 2.6s |
+| `CURIOUS` | `curious_tilt` | `Curious` | 3 | Hovering the mascot | Returns to `IDLE` on pointer leave |
 | `THINKING` | `thinking_pose` | `Thinking` | 4 | Clicking "Think" in panel or Research section | Manual or next trigger |
 | `LISTENING` | `listening_pose` | `Listening` | 4 | Clicking "Listen" in panel or Support section | Manual or next trigger |
 | `EXPLAINING` | `explaining_gesture` | `Curious` | 3 | Scrolling into Architecture / Capabilities sections | Follows scroll section |
 | `POINTING` | `point_left` / `point_right` | `Curious` | 3 | Scroll intersections with `data-jxia-point="left\|right"` | Follows scroll section |
-| `HAPPY` | `happy_bounce` | `Happy` | 5 | Click reaction, "Celebrate" action in panel | Auto-returns to `IDLE` after 2.2s |
-| `SLEEPING` | `sleep_loop` | `Sleepy` | 2 | Idle timeout (60s) or manual "Rest" toggle | Wakes on pointer move / click |
+| `HAPPY` | `happy_bounce` | `Happy` | 5 | Store API (`transition` calls) | Auto-returns to `IDLE` after 2.2s |
+| `SLEEPING` | `sleep_loop` | `Sleepy` | 2 | Store API idle/sleep trigger | Wakes on pointer move / click |
+
+The store keeps all nine states and their transition rules. The current site wires `GREETING`, `CURIOUS`, and `IDLE` through the visible interface (guide button, mascot hover/click); the remaining states are available through the store API without a dedicated UI trigger.
 
 ### Controlled Interruption Rules
 1. Higher or equal `expressionPriority` interrupts immediately with smooth crossfade (`0.28s–0.35s`).
 2. `GREETING` and `HAPPY` are protected against passive scroll triggers for the first `1.0s` of their duration so waves and bounces do not stutter.
-3. `SLEEPING` yields immediately to any explicit user interaction (`click`, `hover`, panel action).
+3. `SLEEPING` yields immediately to any explicit user interaction (`click`, `hover`, store action).
 4. `prefers-reduced-motion: reduce` disables automatic ambient bobbing, rapid transitions, and auto-play wave loops, holding JXIA in a calm static pose with minimal fades.
 
 ---
@@ -117,6 +108,6 @@ Nine canonical states in `src/store/jxiaStore.ts`:
 | `blender/render_sheets.py` | **Syntax-verified (`py_compile`)** | Requires local Blender 4.x+ to render PNG sheets |
 | `blender/export_glb.py` | **Syntax-verified (`py_compile`)** | Requires local Blender 4.x+ to export `jxia.glb` |
 | `blender/optimize_glb.sh` | **Script created** | Requires local `gltf-transform` / `toktx` CLI for Meshopt + KTX2 compression |
-| `public/models/jxia.glb` | **Not generated (absent)** | No Blender binary in VM; web app uses honest procedural ceramic JXIA fallback until GLB is exported locally |
+| `public/models/jxia.glb` | **Included and parsed** | 1,043,864 bytes; 34 meshes, 6 materials, 11 animation clips, 9 morph targets; procedural ceramic fallback retained when the asset or WebGL is unavailable |
 | `web/` Next.js + R3F app | **Built & type-checked** | Verified via `npx tsc --noEmit` and `npm run build` |
 | GPU FPS / WebGL visual QA | **Unmeasured (requires browser GPU)** | No headless GPU browser benchmark run in this VM; no fabricated FPS numbers |

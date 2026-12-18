@@ -35,14 +35,14 @@ jobs:
         shell: sh
         run: npm run build
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Syntax-check Blender Python scripts
         shell: sh
-        run: |
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -m py_compile blender/*.py
-          else
-            echo "python3 not present in node:22 container; skipping py_compile"
-          fi
+        run: python -m py_compile blender/*.py
 
       - name: Syntax-check shell scripts
         shell: sh
