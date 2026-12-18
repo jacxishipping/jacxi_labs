@@ -106,6 +106,7 @@ function JXIAGlbModel({ compact, onPointerOver, onPointerOut, onClick }: JXIACha
         refs={{ root: rootRef, body: bodyRef, head: headRef, armL: armLRef, armR: armRRef, ring: ringRef }}
         mixer={mixer}
         actions={actions}
+        glbHead={gltf.scene.getObjectByName("Head")}
         compact={compact}
       />
       <JXIAExpressionController

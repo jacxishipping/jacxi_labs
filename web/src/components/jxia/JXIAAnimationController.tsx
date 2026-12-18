@@ -29,16 +29,19 @@ export function JXIAAnimationController({
   refs,
   mixer,
   actions,
+  glbHead,
   compact = false,
 }: {
   refs: RigRefs;
   mixer?: THREE.AnimationMixer | null;
   actions?: Record<string, THREE.AnimationAction | null>;
+  glbHead?: THREE.Object3D | null;
   compact?: boolean;
 }) {
   const activeClip = useJXIAStore((s) => s.clip);
   const currentActionRef = useRef<THREE.AnimationAction | null>(null);
   const clockRef = useRef(0);
+  const gazeRef = useRef({ x: 0, y: 0 });
 
   // Crossfade GLB NLA clips cleanly
   useEffect(() => {
@@ -67,6 +70,14 @@ export function JXIAAnimationController({
 
     if (mixer) {
       mixer.update(reducedMotion ? dt * 0.15 : dt);
+      if (glbHead) {
+        const targetX = reducedMotion || state === "SLEEPING" ? 0 : -THREE.MathUtils.clamp(pointer.y, -1, 1) * 0.12;
+        const targetY = reducedMotion || state === "SLEEPING" ? 0 : THREE.MathUtils.clamp(pointer.x, -1, 1) * (compact ? 0.12 : 0.22);
+        gazeRef.current.x = THREE.MathUtils.damp(gazeRef.current.x, targetX, 7.5, dt);
+        gazeRef.current.y = THREE.MathUtils.damp(gazeRef.current.y, targetY, 7.5, dt);
+        glbHead.rotateX(gazeRef.current.x);
+        glbHead.rotateY(gazeRef.current.y);
+      }
       return;
     }
 
