@@ -250,7 +250,8 @@ export function SpatialExperience() {
       storyProgress.current = progress;
 
       const entry = clamp01((progress - 0.035) / 0.14);
-      const chapter = clamp01((progress - 0.105) / 0.13);
+      // Complete the card reveal before the first room's selected stop.
+      const chapter = clamp01((progress - 0.105) / 0.07);
       setTraveling(progress > 0.12 && !textFirst);
       const intro = introRef.current;
       const chapterPanel = chapterRef.current;
